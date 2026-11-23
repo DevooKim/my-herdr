@@ -59,23 +59,28 @@ function toggleFold(key, id, now) {
   setShared(key, { ...(shared(key) ?? {}), [id]: !now });
 }
 
-// 트리 안내선 한 칸. 가로 14px, 세로선은 칸 가운데를 지난다.
+// 트리 안내선 한 칸. 세로선은 위 단계 줄의 아이콘 가운데를 지나야 한다.
+//   첫 칸: 스페이스 아바타 가운데(줄 왼쪽에서 17px) 아래를 지난다.
+//   다음 칸부터: pane 줄의 아이콘이 칸 끝에서 16px 오른쪽에 있으므로(테두리·여백 포함), 칸 너비를 그만큼 넓혀
+//   세로선이 바로 위 pane 아이콘 가운데 아래로 오게 한다.
 //   "pipe": 위아래로 이어짐  "tee": 이어지면서 오른쪽으로 갈라짐  "elbow": 여기서 끝나며 오른쪽으로 꺾임  "blank": 빈칸
-const GUIDE_W = 14;
-function guide(kind, h, color) {
-  const cell = div().relative().w(GUIDE_W).h(h).flex_none();
+const GUIDE_FIRST = { w: 14, line: 7 };
+const GUIDE_NEXT = { w: 23, line: 16 };
+function guide(kind, h, color, { w, line }) {
+  const cell = div().relative().w(w).h(h).flex_none();
   if (kind === "blank") return cell;
   const half = Math.floor(h / 2);
   return cell
-    .child(div().absolute().left(GUIDE_W / 2).top(0).w(1).h(kind === "elbow" ? half : h).bg(color))
-    .when(kind !== "pipe", (el) => el.child(div().absolute().left(GUIDE_W / 2).top(half).w(GUIDE_W / 2).h(1).bg(color)));
+    .child(div().absolute().left(line).top(0).w(1).h(kind === "elbow" ? half : h).bg(color))
+    .when(kind !== "pipe", (el) => el.child(div().absolute().left(line).top(half).w(w - line).h(1).bg(color)));
 }
 
 // ancestors: 위 단계마다 세로선이 이어지는지. last: 이 줄이 형제 중 마지막인지.
 function guides(ancestors, last, h, color) {
+  const size = (i) => (i === 0 ? GUIDE_FIRST : GUIDE_NEXT);
   return h_flex().flex_none().h(h)
-    .children(ancestors.map((more) => guide(more ? "pipe" : "blank", h, color)))
-    .child(guide(last ? "elbow" : "tee", h, color));
+    .children(ancestors.map((more, i) => guide(more ? "pipe" : "blank", h, color, size(i))))
+    .child(guide(last ? "elbow" : "tee", h, color, size(ancestors.length)));
 }
 
 // Both runs, finished: a place isn't done while one of its runs still holds a slot.
@@ -496,7 +501,8 @@ export default class Spaces extends View {
       .flex_none()
       .justify_center()
       .rounded(8)
-      .when(on, (el) => el.bg(t.selected))
+      // 선택된 스페이스는 회색 대신 강조색을 옅게(약 10%) 깔아 구분한다.
+      .when(on, (el) => el.bg(`${t.accent.slice(0, 7)}1a`))
       .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
       .when(this.pressed === w.id && this.over !== w.id, (el) => el.opacity(0.5))
       .when(this.pressed !== null && this.over === w.id && this.pressed !== w.id, (el) => el.child(

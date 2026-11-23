@@ -31,8 +31,9 @@ export default class WorkspaceChrome extends View {
           .when(Boolean(updates().app.ready), el => el.child(collapsed ? ready.absolute().top(5).right(6) : ready)))
         .child(row("machine", "plus", "Add machine", true, () => run("mod.open", { name: "machine-add" })));
     }
-    return h_flex().size_full().bg(t.chrome).pl(collapsed ? 6 : 14).pr(10).gap(4).items_center().text_size(13.5)
+    // 블록은 로고 아래 여백 없이 낮게 두고, 위쪽 여백(pt)으로 로고 가운데를 macOS 창 버튼 가운데 높이에 맞춘다.
+    return h_flex().size_full().bg(t.chrome).border_b(1).border_color(t.border).pt(6).pl(collapsed ? 6 : 14).pr(10).gap(4).items_center().text_size(13.5)
       .when(window()?.platform === "macos" && !window()?.fullscreen && !collapsed, el => el.pl(76))
-      .when(!collapsed, el => el.child(h_flex().flex_1().gap(8).items_center().child(image("mods/my-workspace-chrome/pepe.png").size(26).rounded(5)).child(div().font_semibold().text_color(t.foreground).child("My-Herdr"))));
+      .when(!collapsed, el => el.child(h_flex().flex_1().gap(8).items_center().child(image("mods/my-workspace-chrome/pepe.png").size(20).rounded(5)).child(div().font_semibold().text_color(t.foreground).child("My-Herdr"))));
   }
 }
