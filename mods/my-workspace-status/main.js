@@ -72,12 +72,12 @@ export default class WorkspaceStatus extends View {
     if (!checking() && this.target() !== this.cwd) this.refreshGit(cx);
     const g = this.cwd ? this.git : null;
     return h_flex().size_full().px(14).gap(14).items_center().bg(t.chrome).border_t(1).border_color(t.border).text_size(11.8)
-      .when(Boolean(this.input), el => el.child(div().text_color(t.foreground).child(this.input)))
       .when(Boolean(g?.branch), el => el.child(h_flex().gap(6).items_center().text_color(t.muted)
         .child(svg("mods/workspace-chrome/branch.svg").size(13))
         .child(g.branch)
         .when(g.ahead > 0, el => el.child(div().text_color(t.ansi2).child(`↑${g.ahead}`)))
         .when(g.behind > 0, el => el.child(div().text_color(t.ansi1).child(`↓${g.behind}`)))
-        .when(g.changed > 0, el => el.child(div().text_color(t.dim).child(`±${g.changed}`)))));
+        .when(g.changed > 0, el => el.child(div().text_color(t.dim).child(`±${g.changed}`)))))
+      .when(Boolean(this.input), el => el.child(div().text_color(t.foreground).child(this.input)));
   }
 }
