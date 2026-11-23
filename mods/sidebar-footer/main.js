@@ -9,6 +9,10 @@ const SEARCH = { id: "search", name: "Search", icon: "mods/workspace-chrome/sear
 const BLOCKS = [
   { id: "sidebar-album", name: "Album", icon: "mods/album/album.svg" },
 ];
+// 누르면 mod 창을 여는 버튼. utensils.svg는 Lucide 아이콘(ISC)이다.
+const OPENERS = [
+  { id: "bob-goormee", name: "밥구르미", icon: "mods/sidebar-footer/utensils.svg" },
+];
 const COLLAPSE = { id: "sidebar-toggle", name: "Sidebar", icon: "mods/workspace-chrome/sidebar.svg" };
 
 function find(node, id) {
@@ -49,9 +53,10 @@ export default class SidebarFooter extends View {
     };
     const collapsed = narrow(root);
     const blocks = BLOCKS.filter((b) => find(root, b.id)).map((b) => button(b, !find(root, b.id).hidden, () => run("layout.toggle", { id: b.id })));
+    const openers = OPENERS.map((o) => button(o, false, () => run("mod.open", { name: o.id })));
     return h_flex().size_full().px(10).gap(4).items_center().bg(t.chrome).border_t(1).border_color(t.border)
       .when(collapsed, (el) => el.px(0).justify_center())
-      .when(!collapsed, (el) => el.children(blocks).child(div().flex_1()).child(button(SEARCH, false, SEARCH.action)))
+      .when(!collapsed, (el) => el.children(blocks).children(openers).child(div().flex_1()).child(button(SEARCH, false, SEARCH.action)))
       .child(button(COLLAPSE, false, toggleSidebar));
   }
 }
