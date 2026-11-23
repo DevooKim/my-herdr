@@ -1,0 +1,50 @@
+[
+  {
+    "id": "lazygit",
+    "name": "lazygit",
+    "type": "pane",
+    "command": "lazygit",
+    "key": "ctrl-b alt-g",
+    "scope": "global"
+  },
+  {
+    "id": "yazi",
+    "name": "yazi",
+    "type": "pane",
+    "command": "yazi",
+    "key": "ctrl-b alt-y",
+    "scope": "global"
+  },
+  {
+    "id": "jk",
+    "name": "Jenkins (jk)",
+    "type": "pane",
+    "command": "jk",
+    "key": "ctrl-b shift-j",
+    "scope": "layout:work"
+  },
+  {
+    "id": "zed",
+    "name": "Zed로 폴더 열기",
+    "type": "shell",
+    "command": "zed .",
+    "key": "alt-i",
+    "scope": "global"
+  },
+  {
+    "id": "gh-browse",
+    "name": "GitHub 저장소 열기",
+    "type": "shell",
+    "command": "gh browse",
+    "key": "ctrl-b shift-r",
+    "scope": "layout:work"
+  },
+  {
+    "id": "gh-pr",
+    "name": "GitHub PR 열기",
+    "type": "shell",
+    "command": "gh pr view --web",
+    "key": "ctrl-b shift-p",
+    "scope": "layout:work"
+  }
+]

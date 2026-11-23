@@ -60,9 +60,6 @@
     "ctrl-b shift-n": "space.new",
     "ctrl-b u": "space.prev",
     "ctrl-b d": "space.next",
-    "ctrl-b shift-g": "mod.open:kb-worktree-new",
-    "ctrl-b shift-o": "mod.open:kb-worktree-open",
-    "ctrl-b ;": "mod.open:kb-worktree-remove",
     "ctrl-b h": "pane.go:left",
     "ctrl-b j": "pane.go:down",
     "ctrl-b k": "pane.go:up",
@@ -71,9 +68,25 @@
     "cmd-shift-down": "pane.go:down",
     "cmd-shift-up": "pane.go:up",
     "cmd-shift-right": "pane.go:right",
-    "ctrl-b alt-g": "mod.open:kb-lazygit",
-    "ctrl-b alt-y": "mod.open:kb-yazi",
-    "alt-i": "mod.open:kb-zed",
+    "ctrl-b alt-g": {
+      "command": "pane.split",
+      "args": {
+        "direction": "right",
+        "argv": [
+          "lazygit"
+        ]
+      }
+    },
+    "ctrl-b alt-y": {
+      "command": "pane.split",
+      "args": {
+        "direction": "right",
+        "argv": [
+          "yazi"
+        ]
+      }
+    },
+    "alt-i": "kb.zed",
     "ctrl-b space": "app.palette",
     "ctrl-b c": "tab.new",
     "ctrl-b n": "tab.next",
@@ -106,9 +119,17 @@
     "ctrl-b o": "layout.toggle:panel-bottom",
     "ctrl-b shift-o": "bookmark-tabs.panel-equal",
     "ctrl-b shift-b": "layout.toggle:panel",
-    "ctrl-b shift-r": "mod.open:kb-gh-browse",
-    "ctrl-b shift-p": "mod.open:kb-gh-pr",
-    "ctrl-b shift-j": "mod.open:kb-jk"
+    "ctrl-b shift-r": "kb.gh-browse",
+    "ctrl-b shift-p": "kb.gh-pr",
+    "ctrl-b shift-j": {
+      "command": "pane.split",
+      "args": {
+        "direction": "right",
+        "argv": [
+          "jk"
+        ]
+      }
+    }
   },
   "terminal": {
     "cmd-c": "terminal.copy",

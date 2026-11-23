@@ -296,6 +296,17 @@
           "resizable": false,
           "children": [
             {
+              "id": "kb",
+              "type": "block",
+              "size": {
+                "px": 0
+              },
+              "resizable": false,
+              "content": {
+                "mod": "kb"
+              }
+            },
+            {
               "id": "status-left",
               "type": "block",
               "size": {
