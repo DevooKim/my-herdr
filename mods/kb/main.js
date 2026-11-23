@@ -2,8 +2,7 @@
 // layout에 크기 0인 block으로 둔 copy가 keys.json의 "kb.<id>" 키를 받아 실행한다.
 // 키 명령은 화면에 떠 있는 copy에만 전달되므로 그 block이 없는 layout에서는 셸·worktree 동작이 실행되지 않는다.
 // 오른쪽 pane 동작은 keys.json에 pane.split으로 직접 적으므로 어느 layout에서나 실행된다.
-// pane과 팝업은 안의 프로그램이 끝나면 닫힌다. "셸로 남기기"는 명령 뒤에 로그인 셸을 exec로 이어 붙여
-// 같은 터미널이 끝나지 않게 한다.
+// pane과 팝업은 안의 프로그램이 끝나면 닫힌다.
 // mod.open으로 열면 overlay copy가 관리 화면을 그린다.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
@@ -22,10 +21,6 @@ const WORKTREE = [
   { id: "new", label: "만들기", width: 460, height: 280 },
   { id: "open", label: "열기", width: 560, height: 480 },
   { id: "remove", label: "삭제", width: 460, height: 280 },
-];
-const ENDINGS = [
-  { id: "close", label: "끝나면 닫기" },
-  { id: "keep", label: "셸로 남기기" },
 ];
 const SCOPES = [
   { id: "global", label: "모든 layout" },
@@ -56,15 +51,13 @@ function perform(a) {
   }
 }
 
-// 닫기 동작은 명령을 공백으로 나눠 그대로 실행한다. 셸을 거치지 않아 pane 헤더에 프로그램 아이콘이 나온다.
-function argv(a) {
-  return a.keep ? ["/bin/zsh", "-lc", `${a.command}; exec /bin/zsh -l`] : a.command.trim().split(/\s+/);
-}
+// 명령을 공백으로 나눠 그대로 실행한다. 셸을 거치지 않아 pane 헤더에 프로그램 아이콘이 나온다.
+const argv = (a) => a.command.trim().split(/\s+/);
 
 // 팝업 터미널은 pane 없이 herdr-core에 띄운 뒤 overlay로 보여 준다.
 // 바깥 클릭으로 닫히면 터미널이 화면 없이 남으므로 modal로 연다.
 async function popup(a) {
-  const r = await exec("hc", ["run", "--bg", "--json", "--no-parent", "--rm", "--cwd", cwd(), "--", ...(a.keep ? argv(a) : ["/bin/zsh", "-lc", a.command])]).catch((e) => ({ code: -1, stderr: String(e) }));
+  const r = await exec("hc", ["run", "--bg", "--json", "--no-parent", "--rm", "--cwd", cwd(), "--", "/bin/zsh", "-lc", a.command]).catch((e) => ({ code: -1, stderr: String(e) }));
   const address = r.code === 0 ? JSON.parse(r.stdout).address : null;
   if (!address) { notify({ title: `${a.name} 실패`, body: (r.stderr || r.stdout || "").trim().slice(-300), level: "error" }); return; }
   openOverlay({ layout: { id: "kb-popup", type: "block", content: { terminal: address } }, kind: "dialog", modal: true, width: 0.8, height: 0.8 });
@@ -149,7 +142,6 @@ export default class Kb extends View {
       type: a?.type ?? "shell",
       worktree: a?.type === "worktree" ? a.command : "new",
       scope: a?.scope ?? "global",
-      ending: a?.keep ? "keep" : "close",
       name: InputState.new({ value: a?.name ?? "", placeholder: "이름" }),
       command: InputState.new({ value: a && a.type !== "worktree" ? a.command : "", placeholder: "예: lazygit, gh pr view --web" }),
       key: InputState.new({ value: a?.key ?? "", placeholder: "예: ctrl-b alt-g (비우면 키 없이 저장)" }),
@@ -183,7 +175,6 @@ export default class Kb extends View {
     this.mutate(cx, async (list) => {
       const prev = f.prev ? list.find((x) => x.id === f.prev.id) : null;
       const a = { id: prev?.id ?? slug(name, list.map((x) => x.id)), name, type: f.type, command, key, scope: f.scope };
-      if (f.type === "pane" || f.type === "popup") a.keep = f.ending === "keep";
       await syncKeys(prev, a);
       return prev ? list.map((x) => (x.id === prev.id ? a : x)) : [...list, a];
     });
@@ -239,8 +230,6 @@ export default class Kb extends View {
         .child(div().text_size(11).text_color(t.dim).child(TYPES.find((x) => x.id === f.type).hint)))
       .child(v_flex().gap(6).child(label("명령"))
         .child(f.type === "worktree" ? choose("kb-wt", WORKTREE, f.worktree, (v) => { f.worktree = v; }) : field(f.command)))
-      .when(f.type === "pane" || f.type === "popup", (el) => el.child(v_flex().gap(6).child(label("명령이 끝나면"))
-        .child(choose("kb-end", ENDINGS, f.ending, (v) => { f.ending = v; }))))
       .child(v_flex().gap(6).child(label("단축키")).child(field(f.key)))
       .child(v_flex().gap(6).child(label("키가 동작하는 곳")).child(choose("kb-scope", SCOPES, f.scope, (v) => { f.scope = v; })))
       .when(Boolean(this.error), (el) => el.child(div().text_size(12).text_color(t.ansi1).child(this.error)))
