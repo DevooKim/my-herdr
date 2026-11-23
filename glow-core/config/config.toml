@@ -1,0 +1,31 @@
+[done]
+pulse = 3.0
+idle = 0.0
+toast = true
+color = "34C759"
+
+[glow]
+screen = "active"
+width = 60.0
+
+[toast]
+duration = 5.0
+click = true
+
+[blocked]
+pulse = 5.6
+idle = 30.0
+toast = true
+color = "FF8A1F"
+
+[working]
+pulse = 0.0
+idle = 0.0
+toast = false
+color = "0A84FF"
+
+[idle]
+pulse = 0.0
+idle = 0.0
+toast = false
+color = "8E8E93"

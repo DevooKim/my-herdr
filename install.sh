@@ -65,6 +65,14 @@ fi
 "$ROOT/reload.sh"
 
 if [ "$2" = "--glow" ]; then
+  # 설정 창은 config.toml을 원자적으로 다시 쓰므로 파일이 아니라 폴더를 연결한다.
+  GLOW_CONFIG="$HOME/.config/herdr/plugins/config/devookim.herdr-glow"
+  mkdir -p "$(dirname "$GLOW_CONFIG")"
+  if [ -L "$GLOW_CONFIG" ] && [ "$(readlink "$GLOW_CONFIG")" = "$ROOT/glow-core/config" ]; then :; else
+    if [ -e "$GLOW_CONFIG" ]; then mkdir -p "$BACKUP"; mv "$GLOW_CONFIG" "$BACKUP/devookim.herdr-glow"; fi
+    ln -s "$ROOT/glow-core/config" "$GLOW_CONFIG"
+    echo "linked $GLOW_CONFIG"
+  fi
   sh "$ROOT/glow-core/install.sh"
 fi
 

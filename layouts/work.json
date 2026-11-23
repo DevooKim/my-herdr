@@ -53,7 +53,7 @@
                 "mod": "album",
                 "props": {
                   "slot": "left",
-                  "path": "/Users/goorm/Documents/pepe/herdr-album",
+                  "path": "~/Documents/pepe/herdr-album",
                   "order": "random",
                   "interval": 30
                 }
@@ -173,7 +173,7 @@
                       "content": {
                         "mod": "album",
                         "props": {
-                          "path": "/Users/goorm/Documents/pepe/herdr-album",
+                          "path": "~/Documents/pepe/herdr-album",
                           "order": "random",
                           "interval": 30,
                           "slot": "top"
@@ -236,7 +236,7 @@
                       "content": {
                         "mod": "album",
                         "props": {
-                          "path": "/Users/goorm/Documents/pepe/herdr-album",
+                          "path": "~/Documents/pepe/herdr-album",
                           "order": "random",
                           "interval": 30,
                           "slot": "bottom"

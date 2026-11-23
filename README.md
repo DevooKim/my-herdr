@@ -14,7 +14,7 @@
 - `mods/`: 모든 PC 공용. mod마다 `~/.config/herdr-app/mods/<name>`에 symlink로 연결한다.
 - `layouts/<profile>.json`: PC별 화면 구성. 선택한 프로필 하나만 연결한다.
 - `keys.json`: 공용 키는 `global`, 프로필 전용 키는 `layout:<profile>` 섹션에 둔다.
-- `glow-core/`: 에이전트 상태를 화면 테두리와 토스트로 알리는 LaunchAgent.
+- `glow-core/`: 에이전트 상태를 화면 테두리와 토스트로 알리는 LaunchAgent. 설정은 `glow-core/config/config.toml`.
 
 Herdr 기본 mod·layout은 시작할 때마다 덮어써지므로 `mods/` 폴더를 통째로 연결하지 않는다.
 
