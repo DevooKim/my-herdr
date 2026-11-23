@@ -1,7 +1,9 @@
 // Workspace spaces: stable colored avatars, worktrees under their checkout,
 // grouped by machine when more than one is known. After a space's name, the repo
-// its first terminal is in now, only where unusual: branch, ahead/behind. Each space's agents
-// are listed under it. Click to switch, right-click for its menu, drag to reorder.
+// its first terminal is in now, only where unusual: branch, ahead/behind.
+// 스페이스마다 접을 수 있고, 펼치면 그 안의 에이전트와 터미널을 파일 트리처럼 보여 준다.
+// 탭은 줄로 나누지 않는다. 탭의 첫 pane이 한 줄이 되고, 같은 탭의 나머지 pane은 그 아래 한 단계 들여 둔다.
+// Click to switch, right-click for its menu, drag to reorder.
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
@@ -49,6 +51,32 @@ const FALLBACK = 60000;
 // run out of the app's open files (256 when started from the Dock on macOS) or
 // past a machine core's 16 running execs, and those spaces wait for FALLBACK.
 const AT_ONCE = 6;
+
+// 접힘 상태: { [id]: true(접힘) | false(펼침) }. 기록이 없는 스페이스는 활성일 때만 펼친다.
+const SPACE_FOLD = "space.folded";
+const spaceFolded = (w) => (shared(SPACE_FOLD) ?? {})[w.id] ?? !w.active;
+function toggleFold(key, id, now) {
+  setShared(key, { ...(shared(key) ?? {}), [id]: !now });
+}
+
+// 트리 안내선 한 칸. 가로 14px, 세로선은 칸 가운데를 지난다.
+//   "pipe": 위아래로 이어짐  "tee": 이어지면서 오른쪽으로 갈라짐  "elbow": 여기서 끝나며 오른쪽으로 꺾임  "blank": 빈칸
+const GUIDE_W = 14;
+function guide(kind, h, color) {
+  const cell = div().relative().w(GUIDE_W).h(h).flex_none();
+  if (kind === "blank") return cell;
+  const half = Math.floor(h / 2);
+  return cell
+    .child(div().absolute().left(GUIDE_W / 2).top(0).w(1).h(kind === "elbow" ? half : h).bg(color))
+    .when(kind !== "pipe", (el) => el.child(div().absolute().left(GUIDE_W / 2).top(half).w(GUIDE_W / 2).h(1).bg(color)));
+}
+
+// ancestors: 위 단계마다 세로선이 이어지는지. last: 이 줄이 형제 중 마지막인지.
+function guides(ancestors, last, h, color) {
+  return h_flex().flex_none().h(h)
+    .children(ancestors.map((more) => guide(more ? "pipe" : "blank", h, color)))
+    .child(guide(last ? "elbow" : "tee", h, color));
+}
 
 // Both runs, finished: a place isn't done while one of its runs still holds a slot.
 async function both(a, b) {
@@ -322,10 +350,11 @@ export default class Spaces extends View {
     const placed = new Set(); // repos whose worktrees are listed (under the first of its spaces)
     for (const r of list) {
       if (nested(r)) continue;
-      out.push({ ...r, tree: null });
+      out.push({ ...r, tree: null, kids: 0 });
       if (!r.g || r.g.linked || placed.has(r.g.repo)) continue;
       placed.add(r.g.repo);
       const kids = list.filter((k) => nested(k) && k.g.repo === r.g.repo);
+      out[out.length - 1].kids = kids.length;
       kids.forEach((k, n) => out.push({ ...k, tree: n === kids.length - 1 ? "└─" : "├─" }));
     }
     // Simulate the batch so later indexes include earlier moves. An attempted
@@ -354,7 +383,7 @@ export default class Spaces extends View {
   grouped(t, collapsed) {
     const rows = this.ordered();
     this.rows = rows;
-    const draw = (r) => (collapsed ? this.compact(r, t) : this.withAgents(r, t));
+    const draw = (r) => (collapsed ? this.compact(r, t) : this.withTree(r, t));
     // Where the active space's row lands among the children this returns: the list scrolls by its direct
     // children, and machine headers, login notes and loading rows count too.
     this.activeAt = -1;
@@ -503,20 +532,49 @@ export default class Spaces extends View {
         h_flex()
           .gap(9)
           .items_center()
-          .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
+          .when(Boolean(tree), el => el.child(guides([], tree === "└─", rowHeight({ tree }), t.dim).ml(2)))
+          .when(Boolean(tree), el => el.child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
           .when(!tree, el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child([...w.name][0]?.toUpperCase() ?? "?")))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(t.foreground).child(w.name))
-          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
+          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
+          .when(spaceFolded(w) && Boolean(w.status) && w.status !== "idle", el => el.child(this.agentStatus(t, { status: w.status })))
+          .child(this.chevron(`space-fold-${w.id}`, spaceFolded(w), () => toggleFold(SPACE_FOLD, w.id, spaceFolded(w)), t)),
       );
   }
 
-  withAgents(r, t) {
-    const list = this.agentsBySpace.get(r.w.id) ?? [];
-    return v_flex().flex_none().child(this.row(r, t)).children(list.map((a) => this.agentRow(a, r.w, t)));
+  // 접기 버튼. 행을 누르는 동작(선택·드래그)과 겹치지 않게 누름을 여기서 멈춘다.
+  chevron(id, folded, toggle, t) {
+    return div().id(id).size(14).flex_none().flex().items_center().justify_center().rounded(3).text_color(t.dim)
+      .hover((s) => s.text_color(t.foreground))
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => { cx.stop_propagation(); toggle(); cx.notify(); })
+      .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11));
   }
 
-  agentLabel(a, space) {
-    const tab = space.tabs?.find((x) => x.id === a.tab);
+
+  // 스페이스 줄과, 펼쳐져 있으면 그 아래 pane 트리.
+  // 정리해 둔(settled) 탭은 사람이 봐야 할 때만 보여 준다.
+  // 워크트리 스페이스는 메인 스페이스의 자식이라, 메인의 pane 줄은 뒤에 워크트리가 있으면 마지막이 아니다.
+  withTree(r, t) {
+    const list = this.agentsBySpace.get(r.w.id) ?? [];
+    const tabs = (r.w.tabs ?? []).filter((tab) => !tab.settled || tab.status === "blocked" || tab.status === "done");
+    const groups = tabs.map((tab) => list.filter((a) => a.tab === tab.id)).filter((g) => g.length);
+    // 워크트리 스페이스의 pane은 메인 스페이스 세로선 한 칸 안쪽에서 시작한다.
+    const base = r.tree ? [r.tree === "├─"] : [];
+    const more = !r.tree && r.kids > 0;
+    const rows = [];
+    if (!spaceFolded(r.w)) groups.forEach((group, gi) => {
+      const lastGroup = gi === groups.length - 1 && !more;
+      rows.push(this.agentRow(group[0], r.w, t, guides(base, lastGroup, 26, t.dim), false));
+      group.slice(1).forEach((a, j) => rows.push(this.agentRow(a, r.w, t, guides([...base, !lastGroup], j === group.length - 2, 26, t.dim), true)));
+    });
+    // 스페이스 사이 간격. 워크트리 스페이스는 메인 스페이스의 가지라 띄우지 않는다.
+    return v_flex().flex_none().when(!r.tree, (el) => el.pt(8)).child(this.row(r, t)).children(rows);
+  }
+
+  // underTab: 탭의 첫 pane이 아니면 탭 이름 대신 pane 자체의 제목을 쓴다.
+  agentLabel(a, space, underTab) {
+    const tab = underTab ? null : space.tabs?.find((x) => x.id === a.tab);
     if (a.plain) {
       if (tab?.named && tab.name !== a.program?.name) return tab.name;
       const live = cleanTitle(a.title);
@@ -537,25 +595,38 @@ export default class Spaces extends View {
     return div().size(7).mx(3).flex_none().rounded(4).bg(a.status === "done" ? (t.done ?? t.dim) : t.dim + "00");
   }
 
-  agentRow(a, space, t) {
+  // 안내선은 강조 밖에 두고, 오른쪽 내용 칸만 강조한다.
+  // 활성 스페이스에서 포커스된 pane 하나만 테두리로 표시한다.
+  agentRow(a, space, t, tree, underTab = false) {
     const idle = a.status === "idle" || !a.status;
+    const current = space.active && a.focused;
+    const body = h_flex()
+      .flex_1()
+      .min_w(0)
+      .h(24)
+      .px(6)
+      .gap(8)
+      .items_center()
+      .rounded(6)
+      .border_1()
+      .border_color(current ? t.accent : "#00000000")
+      .when(!current, (el) => el.hover((s) => s.bg(t.hover)))
+      .when(Boolean(a.program?.icon), (el) => el.child(programIcon(a.program, 14, t.foreground)))
+      .child(div().flex_1().min_w(0).truncate().text_color(idle ? t.muted : t.foreground).child(this.agentLabel(a, space, underTab)))
+      .when(!a.plain, (el) => el.child(this.agentStatus(t, a)));
     return h_flex()
       .id(`agent-${a.address}`)
       .h(26)
-      .pl(35)
-      .pr(8)
-      .gap(8)
+      // 안내선 세로줄이 스페이스 아바타 가운데에 오도록 맞춘 여백
+      .pl(10)
+      .gap(2)
       .flex_none()
       .items_center()
-      .rounded(7)
       .text_size(12.5)
-      .when(a.focused, (el) => el.bg(t.selected))
-      .when(!a.focused, (el) => el.hover((s) => s.bg(t.hover)))
       .cursor_pointer()
       .on_click(() => run("pane.focus", { pane: a.pane }))
-      .when(Boolean(a.program?.icon), (el) => el.child(programIcon(a.program, 14, t.foreground)))
-      .child(div().flex_1().min_w(0).truncate().text_color(idle ? t.muted : t.foreground).child(this.agentLabel(a, space)))
-      .when(!a.plain, (el) => el.child(this.agentStatus(t, a)));
+      .child(tree)
+      .child(body);
   }
 
   compact({ w, i }, t) {
@@ -616,11 +687,11 @@ export default class Spaces extends View {
       if (this.activeAt >= 0) this.scroll.scroll_to_item(this.activeAt);
     }
     return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
-      .child(h_flex().h(31).pl(16).pr(10).items_center().justify_between().text_size(11.5).text_color(t.dim)
+      .child(h_flex().h(22).pl(16).pr(10).items_center().justify_between().text_size(11).text_color(t.dim)
         .when(collapsed, el => el.pl(0).pr(0).justify_center())
         .when(!collapsed, el => el.child("Spaces"))
-        .child(div().id("space-new").size(26).flex_none().flex().items_center().justify_center().rounded(6).hover(s => s.bg(t.hover).text_color(t.foreground))
-          .on_click(() => run("space.new")).child(svg("mods/workspace-chrome/plus.svg").size(14))))
+        .child(div().id("space-new").size(20).flex_none().flex().items_center().justify_center().rounded(6).hover(s => s.bg(t.hover).text_color(t.foreground))
+          .on_click(() => run("space.new")).child(svg("mods/workspace-chrome/plus.svg").size(12))))
       .child(v_flex().flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
         // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the active space out.
         .on_size_change((_size, cx) => { if (this.activeAt >= 0) { this.scroll.scroll_to_item(this.activeAt); cx.notify(); } })
