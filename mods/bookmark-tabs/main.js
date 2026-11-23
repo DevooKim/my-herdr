@@ -1,5 +1,5 @@
 import { View, div, svg, image } from "gpui-kit";
-import { h_flex, ScrollHandle } from "gpui-base";
+import { h_flex, ScrollHandle, HoverCard } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings, nextCommand, keys } from "herdr";
 
 const PANELS = [
@@ -186,7 +186,11 @@ export default class Tabs extends View {
       const key = shortcut(`bookmark-tabs.${id}`, mac);
       const on = panel && !panel.hidden && body?.active === id;
       const below = panel && !panel.hidden && bottom && !bottom.hidden && bottom.active === `${id}-bottom`;
-      return h_flex().id(`panel-${id}`).size(26).flex_none().items_center().justify_center().rounded(6)
+      // tooltip()은 문자열 하나만 받아 단축키 색을 따로 줄 수 없어 HoverCard로 그린다.
+      const tip = h_flex().px(8).py(4).gap(8).items_center().rounded(6).bg(t.popover).border_1().border_color(t.border).text_size(12)
+        .child(div().text_color(t.foreground).child(name))
+        .when(Boolean(key), el => el.child(div().text_color(t.dim).child(key)));
+      const button = h_flex().id(`panel-${id}`).size(26).flex_none().items_center().justify_center().rounded(6)
         .bg(on ? t.selected : t.chrome).text_color(on || below ? t.foreground : t.muted)
         .when(below, el => el.border_b(2).border_color(t.accent))
         .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
@@ -195,7 +199,8 @@ export default class Tabs extends View {
           if (e.modifiers?.shift) this.toggleBottom(id);
           else if (on) run("layout.hide", { id: "panel" });
           else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
-        }).tooltip(key ? `${name}  ${key}` : name).child(svg(icon).size(14));
+        }).child(svg(icon).size(14));
+      return HoverCard.new(`panel-tip-${id}`).open_delay(500).close_delay(0).trigger(button).content(tip);
     };
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
       .on_mouse_up("left", () => { this.pressed = null; })
