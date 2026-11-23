@@ -157,11 +157,11 @@ export default class Tabs extends View {
     const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), ...(find(root, "bookmarks") ? ["bookmarks"] : []), ...(find(root, "prs") ? ["prs"] : []), ...(find(root, "album") ? ["album"] : [])];
     this.syncPanel(space, panel, body, enabled);
     const bottom = find(root, "panel-bottom");
-    const panelButton = (id, label, icon) => {
+    const panelButton = (id, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
       const below = panel && !panel.hidden && bottom && !bottom.hidden && bottom.active === `${id}-bottom`;
-      return h_flex().id(`panel-${id}`).h(26).px(8).gap(5).flex_none().items_center().rounded(6)
-        .text_size(12).bg(on ? t.selected : t.chrome).text_color(on || below ? t.foreground : t.muted)
+      return h_flex().id(`panel-${id}`).size(26).flex_none().items_center().justify_center().rounded(6)
+        .bg(on ? t.selected : t.chrome).text_color(on || below ? t.foreground : t.muted)
         .when(below, el => el.border_b(2).border_color(t.accent))
         .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.toggleBottom(id); })
@@ -169,7 +169,7 @@ export default class Tabs extends View {
           if (e.modifiers?.shift) this.toggleBottom(id);
           else if (on) run("layout.hide", { id: "panel" });
           else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
-        }).child(svg(icon).size(14)).child(label);
+        }).child(svg(icon).size(14));
     };
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
       .on_mouse_up("left", () => { this.pressed = null; })
@@ -178,11 +178,11 @@ export default class Tabs extends View {
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))
       .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
-      .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
-      .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
-      .when(enabled.includes("bookmarks"), el => el.child(panelButton("bookmarks", "Bookmarks", "mods/bookmark/bookmark.svg")))
-      .when(enabled.includes("prs"), el => el.child(panelButton("prs", "PRs", "mods/prs/pr.svg")))
-      .when(enabled.includes("album"), el => el.child(panelButton("album", "Album", "mods/album/album.svg")))
+      .when(enabled.includes("files"), el => el.child(panelButton("files", "mods/files/file.svg")))
+      .when(enabled.includes("changes"), el => el.child(panelButton("changes", "mods/changes/changes.svg")))
+      .when(enabled.includes("bookmarks"), el => el.child(panelButton("bookmarks", "mods/bookmark/bookmark.svg")))
+      .when(enabled.includes("prs"), el => el.child(panelButton("prs", "mods/prs/pr.svg")))
+      .when(enabled.includes("album"), el => el.child(panelButton("album", "mods/album/album.svg")))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/bookmark-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/bookmark-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
         .child(button("close-window", w.platform === "windows" ? svg("mods/bookmark-tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close"))));
