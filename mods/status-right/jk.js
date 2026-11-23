@@ -18,6 +18,11 @@ async function readPipelines() {
   return JSON.parse(r.stdout).pipelines ?? null;
 }
 
+// 접힌 그룹: { [group]: true }. 기록이 없으면 펼친다.
+const FOLD_KEY = "jk.folded";
+const folded = (g) => Boolean((shared(FOLD_KEY) ?? {})[g]);
+const toggleGroup = (g) => setShared(FOLD_KEY, { ...(shared(FOLD_KEY) ?? {}), [g]: !folded(g) });
+
 export const jkState = () => shared(JK_KEY) ?? { pipelines: null, at: 0 };
 export const running = (p) => p.status === "RUNNING";
 
@@ -113,12 +118,26 @@ function panelRow(t, p, at) {
     : running(p) ? remaining(p, at) || duration(elapsed(p, at))
     : `${duration(Date.now() - p.startedAt)} 전 · ${duration(p.elapsedMs)}`;
   return clickable(v_flex().px(8).py(7).gap(5).rounded(7), t, `jk-row-${p.name}`, p)
-    .child(h_flex().gap(7).items_center().text_size(12.5)
+    .child(h_flex().gap(7).items_center().text_size(12)
       .child(statusIcon(t, p))
-      .child(div().flex_1().truncate().text_color(t.foreground).child(p.name))
+      // 그룹 제목보다 한 단계 약하게 보이도록 살짝 흐리게 둔다.
+      .child(div().flex_1().truncate().text_color(t.foreground).opacity(0.9).child(p.name))
       .when(Boolean(p.number), (el) => el.child(div().text_color(t.dim).child(`#${p.number}`))))
-    .child(h_flex().pl(19).text_size(11.5).text_color(running(p) ? t.working : t.muted).child(meta))
+    .child(h_flex().pl(19).text_size(11).text_color(running(p) ? t.working : t.muted).child(meta))
     .when(running(p), (el) => el.child(h_flex().pl(19).child(progress(t, p, at, 220))));
+}
+
+// 그룹 제목 줄. 누르면 접고 펼친다. 접혀 있으면 개수와, 실패가 있으면 실패 표시를 보여 준다.
+function groupHeading(t, g, members) {
+  const isFolded = folded(g);
+  const failed = members.some((p) => p.status === "FAILURE");
+  return h_flex().id(`jk-group-${g}`).h(28).mt(4).px(8).gap(6).items_center().rounded(7).cursor_pointer()
+    .text_size(13).font_semibold().text_color(t.foreground).hover((s) => s.bg(t.hover))
+    .on_click(() => toggleGroup(g))
+    .child(svg(`${ICONS}/chevron-${isFolded ? "right" : "down"}.svg`).size(12).flex_none().text_color(t.muted))
+    .child(div().flex_1().min_w(0).truncate().child(g || "기타"))
+    .when(isFolded && failed, (el) => el.child(svg(`${ICONS}/x.svg`).size(11).flex_none().text_color(t.blocked)))
+    .when(isFolded, (el) => el.child(div().flex_none().font_normal().text_color(t.dim).child(String(members.length))));
 }
 
 // 사이드 패널: 진행 중인 빌드를 위에 모으고, 나머지는 그룹별로 보여 준다. 줄을 누르면 그 빌드 페이지가 열린다.
@@ -138,5 +157,8 @@ export function jkPanel(t) {
     .child(v_flex().id("jk-list").flex_1().min_h(0).overflow_y_scrollbar().p(6)
       .when(pipelines === null, (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child("읽는 중…")))
       .when(active.length > 0, (el) => el.child(heading(`진행 중 ${active.length}`)).children(active.map((p) => panelRow(t, p, at))))
-      .children(groups.flatMap((g) => [heading(g || "기타"), ...rest.filter((p) => (p.group || "") === g).map((p) => panelRow(t, p, at))])));
+      .children(groups.flatMap((g) => {
+        const members = rest.filter((p) => (p.group || "") === g);
+        return [groupHeading(t, g, members), ...(folded(g) ? [] : members.map((p) => panelRow(t, p, at)))];
+      })));
 }
