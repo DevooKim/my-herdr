@@ -34,6 +34,12 @@ for dir in "$ROOT"/mods/*/; do
   link "$ROOT/mods/$name" "$HOME_DIR/mods/$name"
 done
 
+# 레포에서 지운 mod의 링크를 정리한다.
+for dst in "$HOME_DIR"/mods/*; do
+  [ -L "$dst" ] && [ ! -e "$dst" ] || continue
+  case "$(readlink "$dst")" in "$ROOT"/*) rm "$dst"; echo "unlinked mods/$(basename "$dst")" ;; esac
+done
+
 # 다른 프로필의 layout은 연결하지 않는다. layout.switch가 이 PC에서 쓰지 않는 layout으로 넘어가지 않게 한다.
 for f in "$ROOT"/layouts/*.json; do
   name="$(basename "$f")"
