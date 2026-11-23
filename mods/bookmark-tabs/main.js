@@ -1,6 +1,30 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings, nextCommand } from "herdr";
+import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings, nextCommand, keys } from "herdr";
+
+const PANELS = [
+  { id: "files", name: "Files", icon: "mods/files/file.svg" },
+  { id: "changes", name: "Changes", icon: "mods/changes/changes.svg" },
+  { id: "bookmarks", name: "Bookmarks", icon: "mods/bookmark/bookmark.svg" },
+  { id: "prs", name: "PRs", icon: "mods/prs/pr.svg" },
+  { id: "album", name: "Album", icon: "mods/album/album.svg" },
+];
+
+// keys.json의 표기("cmd-alt-o", "ctrl-b o")를 화면 표기로 바꾼다. 마지막 "--"는 "-" 키다.
+function keyLabel(binding, mac) {
+  const mod = { cmd: mac ? "⌘" : "Ctrl+", ctrl: mac ? "⌃" : "Ctrl+", shift: mac ? "⇧" : "Shift+", alt: mac ? "⌥" : "Alt+", option: mac ? "⌥" : "Alt+" };
+  return binding.split(" ").map((chord) => {
+    const parts = chord.endsWith("--") ? [...chord.slice(0, -2).split("-"), "-"] : chord.split("-");
+    return parts.map((p) => mod[p.toLowerCase()] ?? p.toUpperCase()).join("");
+  }).join(" ");
+}
+
+// 보이는 layout의 섹션이 global보다 우선한다.
+function shortcut(action, mac) {
+  const all = keys().filter((k) => k.action === action);
+  const b = all.find((k) => k.section === `layout:${shared("layout")}`) ?? all.find((k) => k.section === "global");
+  return b ? keyLabel(b.keys, mac) : null;
+}
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -32,7 +56,7 @@ export default class Tabs extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         const command = await nextCommand();
-        if (command === "bookmarks" || command === "prs") this.togglePanel(command);
+        if (PANELS.some((p) => p.id === command)) this.togglePanel(command);
         else if (command === "panel-equal") { run("layout.resize", { id: "panel-body", weight: 1 }); run("layout.resize", { id: "panel-bottom", weight: 1 }); }
         cx.notify();
       }
@@ -157,7 +181,9 @@ export default class Tabs extends View {
     const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), ...(find(root, "bookmarks") ? ["bookmarks"] : []), ...(find(root, "prs") ? ["prs"] : []), ...(find(root, "album") ? ["album"] : [])];
     this.syncPanel(space, panel, body, enabled);
     const bottom = find(root, "panel-bottom");
-    const panelButton = (id, icon) => {
+    const mac = w?.platform === "macos";
+    const panelButton = ({ id, name, icon }) => {
+      const key = shortcut(`bookmark-tabs.${id}`, mac);
       const on = panel && !panel.hidden && body?.active === id;
       const below = panel && !panel.hidden && bottom && !bottom.hidden && bottom.active === `${id}-bottom`;
       return h_flex().id(`panel-${id}`).size(26).flex_none().items_center().justify_center().rounded(6)
@@ -169,7 +195,7 @@ export default class Tabs extends View {
           if (e.modifiers?.shift) this.toggleBottom(id);
           else if (on) run("layout.hide", { id: "panel" });
           else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
-        }).child(svg(icon).size(14));
+        }).tooltip(key ? `${name}  ${key}` : name).child(svg(icon).size(14));
     };
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
       .on_mouse_up("left", () => { this.pressed = null; })
@@ -178,11 +204,7 @@ export default class Tabs extends View {
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))
       .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
-      .when(enabled.includes("files"), el => el.child(panelButton("files", "mods/files/file.svg")))
-      .when(enabled.includes("changes"), el => el.child(panelButton("changes", "mods/changes/changes.svg")))
-      .when(enabled.includes("bookmarks"), el => el.child(panelButton("bookmarks", "mods/bookmark/bookmark.svg")))
-      .when(enabled.includes("prs"), el => el.child(panelButton("prs", "mods/prs/pr.svg")))
-      .when(enabled.includes("album"), el => el.child(panelButton("album", "mods/album/album.svg")))
+      .children(PANELS.filter((p) => enabled.includes(p.id)).map(panelButton))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/bookmark-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/bookmark-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
         .child(button("close-window", w.platform === "windows" ? svg("mods/bookmark-tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close"))));
