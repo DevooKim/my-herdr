@@ -1,0 +1,140 @@
+// jk(Jenkins CLI)의 파이프라인 상태를 읽고 그린다.
+// 읽은 목록은 shared "jk.builds"에 { pipelines, at }로 둔다. 푸터 칩, 호버 카드, 사이드 패널이 같은 값을 쓴다.
+
+import { div, svg } from "gpui-kit";
+import { h_flex, v_flex } from "gpui-base";
+import { exec, shared, setShared } from "herdr";
+
+export const JK_KEY = "jk.builds";
+export const JK_IDLE_MS = 60_000;
+export const JK_BUSY_MS = 15_000; // 진행 중인 빌드가 있으면 더 자주 읽는다.
+const ICONS = "mods/workspace-chrome";
+export const JENKINS_ICON = "mods/status-right/jenkins.svg";
+
+// jk의 HTTP 타임아웃이 30초라서 서버에 닿지 않을 때도 그 안에 끝난다.
+async function readPipelines() {
+  const r = await exec("jk", ["list", "--json"], { timeout: 45_000 }).catch(() => null);
+  if (!r?.stdout.trim()) return null;
+  return JSON.parse(r.stdout).pipelines ?? null;
+}
+
+export const jkState = () => shared(JK_KEY) ?? { pipelines: null, at: 0 };
+export const running = (p) => p.status === "RUNNING";
+
+// 읽기에 실패하면 마지막으로 읽은 목록을 유지한다. 다음에 읽을 시각(ms)을 돌려준다.
+export async function refreshJk() {
+  const found = await readPipelines().catch(() => null);
+  const old = jkState();
+  setShared(JK_KEY, { pipelines: found ?? old.pipelines ?? [], at: found ? Date.now() : old.at });
+  return Date.now() + (found?.some(running) ? JK_BUSY_MS : JK_IDLE_MS);
+}
+
+// 빌드 번호가 있으면 그 빌드 페이지를, 없으면 job 페이지를 브라우저로 연다.
+// jk open은 설정의 URL로 주소만 만들어 열기 때문에 Jenkins에 닿지 않아도 된다.
+function openInBrowser(p) {
+  const n = p.number ? ["-n", String(p.number)] : [];
+  exec("jk", ["open", ...n, p.name], { timeout: 10_000 }).catch(() => null);
+}
+
+const clickable = (el, t, id, p) => el.id(id).rounded(6).cursor_pointer().hover((s) => s.bg(t.hover)).on_click(() => openInBrowser(p));
+
+export function duration(ms) {
+  const m = Math.floor(ms / 60_000);
+  if (m < 1) return `${Math.max(0, Math.floor(ms / 1000))}s`;
+  if (m < 60) return `${m}m`;
+  if (m < 24 * 60) return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}m`;
+  return `${Math.floor(m / 1440)}d`;
+}
+
+// 진행 중인 빌드의 경과 시간은 읽은 뒤로 흐른 시간만큼 늘려서 보여 준다.
+const elapsed = (p, at) => (running(p) ? p.elapsedMs + (Date.now() - at) : p.elapsedMs);
+
+function statusIcon(t, p, size = 12) {
+  if (running(p)) return svg(`${ICONS}/spinner.svg`).size(size).flex_none().text_color(t.working).spin(900);
+  if (p.status === "SUCCESS") return svg(`${ICONS}/circle-check.svg`).size(size).flex_none().text_color(t.done);
+  if (p.status === "FAILURE" || p.error) return svg(`${ICONS}/x.svg`).size(size).flex_none().text_color(t.blocked);
+  return svg(`${ICONS}/clock.svg`).size(size).flex_none().text_color(t.dim);
+}
+
+function progress(t, p, at, width) {
+  const ratio = p.estimatedMs ? Math.min(0.99, elapsed(p, at) / p.estimatedMs) : null;
+  return div().w(width).h(4).flex_none().rounded(2).bg(t.hover)
+    .when(ratio !== null, (el) => el.child(div().w(Math.round(width * ratio)).h(4).rounded(2).bg(t.working)));
+}
+
+function remaining(p, at) {
+  if (!p.estimatedMs) return "";
+  const rest = p.estimatedMs - elapsed(p, at);
+  return rest > 0 ? `약 ${duration(rest)} 남음` : "예상 시간 초과";
+}
+
+// 푸터 칩 안쪽: Jenkins 아이콘과, 진행 중이면 개수와 스피너, 아니면 가장 최근 빌드 하나.
+export function jkChipBody(t) {
+  const { pipelines } = jkState();
+  const all = pipelines ?? [];
+  const reached = all.filter((p) => !p.error && p.number);
+  const active = reached.filter(running);
+  const latest = [...reached].sort((a, b) => b.startedAt - a.startedAt)[0];
+  const body = h_flex().gap(5).items_center().child(svg(JENKINS_ICON).size(13).flex_none().text_color(t.muted));
+  if (pipelines === null) return body.child(div().text_color(t.dim).child("…"));
+  if (!reached.length) return body.child(div().text_color(t.dim).child(all.length ? "연결 안 됨" : "–"));
+  if (active.length) {
+    return body.child(statusIcon(t, active[0]))
+      .child(div().text_color(t.working).child(active.length === 1 ? active[0].name : `${active.length}개 빌드 중`));
+  }
+  return body.child(statusIcon(t, latest)).child(div().text_color(t.dim).child(latest.name));
+}
+
+export const HOVER_WIDTH = 320;
+
+// 호버 카드: 진행 중인 빌드만 보여 준다. 줄을 누르면 그 빌드 페이지가 열린다.
+export function jkHover(t) {
+  const { pipelines, at } = jkState();
+  const active = (pipelines ?? []).filter(running);
+  const barW = HOVER_WIDTH - 28;
+  return v_flex().w(HOVER_WIDTH).p(14).gap(10).rounded(8).bg(t.popover).border_1().border_color(t.border).text_color(t.foreground)
+    .child(h_flex().gap(8).items_center()
+      .child(div().flex_1().text_size(12).font_semibold().text_color(t.muted).child("진행 중인 빌드"))
+      .when(Boolean(at), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(`${duration(Date.now() - at)} 전 읽음`))))
+    .when(!active.length, (el) => el.child(div().text_size(12.5).text_color(t.dim).child(pipelines === null ? "읽는 중…" : "진행 중인 빌드가 없습니다.")))
+    .children(active.map((p) => clickable(v_flex().gap(6).p(6).m(-6), t, `jk-hover-${p.name}`, p)
+      .child(h_flex().gap(6).items_center().text_size(12.5)
+        .child(statusIcon(t, p))
+        .child(div().flex_1().truncate().child(p.name))
+        .child(div().text_color(t.dim).child(`#${p.number}`))
+        .child(div().text_color(t.working).child(duration(elapsed(p, at)))))
+      .child(progress(t, p, at, barW))
+      .child(div().text_size(11.5).text_color(t.dim).child(remaining(p, at)))));
+}
+
+function panelRow(t, p, at) {
+  const meta = p.error ? "읽지 못함"
+    : !p.number ? "빌드 없음"
+    : running(p) ? remaining(p, at) || duration(elapsed(p, at))
+    : `${duration(Date.now() - p.startedAt)} 전 · ${duration(p.elapsedMs)}`;
+  return clickable(v_flex().mx(4).px(8).py(7).gap(5), t, `jk-row-${p.name}`, p)
+    .child(h_flex().gap(7).items_center().text_size(12.5)
+      .child(statusIcon(t, p))
+      .child(div().flex_1().truncate().text_color(p.error ? t.dim : t.foreground).child(p.name))
+      .when(Boolean(p.number), (el) => el.child(div().text_color(t.dim).child(`#${p.number}`))))
+    .child(h_flex().pl(19).text_size(11.5).text_color(running(p) ? t.working : t.dim).child(meta))
+    .when(running(p), (el) => el.child(h_flex().pl(19).child(progress(t, p, at, 220))));
+}
+
+// 사이드 패널: 진행 중인 빌드를 위에 모으고, 나머지는 그룹별로 보여 준다. 줄을 누르면 그 빌드 페이지가 열린다.
+export function jkPanel(t) {
+  const { pipelines, at } = jkState();
+  const all = pipelines ?? [];
+  const active = all.filter(running);
+  const rest = all.filter((p) => !running(p));
+  const groups = [...new Set(rest.map((p) => p.group || ""))];
+  const heading = (text) => div().px(12).pt(12).pb(4).text_size(11).font_semibold().text_color(t.dim).child(text);
+  return v_flex().id("jk-panel").size_full().overflow_y_scroll().text_color(t.foreground)
+    .child(h_flex().h(40).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border)
+      .child(svg(JENKINS_ICON).size(15).flex_none().text_color(t.foreground))
+      .child(div().flex_1().text_size(13).font_semibold().child("Jenkins"))
+      .when(Boolean(at), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(`${duration(Date.now() - at)} 전 읽음`))))
+    .when(pipelines === null, (el) => el.child(div().p(12).text_size(12.5).text_color(t.dim).child("읽는 중…")))
+    .when(active.length > 0, (el) => el.child(heading(`진행 중 ${active.length}`)).children(active.map((p) => panelRow(t, p, at))))
+    .children(groups.flatMap((g) => [heading(g || "기타"), ...rest.filter((p) => (p.group || "") === g).map((p) => panelRow(t, p, at))]));
+}

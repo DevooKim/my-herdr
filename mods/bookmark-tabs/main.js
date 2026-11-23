@@ -7,7 +7,7 @@ const PANELS = [
   { id: "changes", name: "Changes", icon: "mods/changes/changes.svg" },
   { id: "bookmarks", name: "Bookmarks", icon: "mods/bookmark/bookmark.svg" },
   { id: "prs", name: "PRs", icon: "mods/prs/pr.svg" },
-  { id: "album", name: "Album", icon: "mods/album/album.svg" },
+  { id: "jk", name: "Jenkins", icon: "mods/status-right/jenkins.svg" },
 ];
 
 // keys.json의 표기("cmd-alt-o", "ctrl-b o")를 화면 표기로 바꾼다. 마지막 "--"는 "-" 키다.
@@ -178,7 +178,7 @@ export default class Tabs extends View {
       ? Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
       : 10;
     const panel = find(root, "panel"), body = find(root, "panel-body");
-    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), ...(find(root, "bookmarks") ? ["bookmarks"] : []), ...(find(root, "prs") ? ["prs"] : []), ...(find(root, "album") ? ["album"] : [])];
+    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), ...(find(root, "bookmarks") ? ["bookmarks"] : []), ...(find(root, "prs") ? ["prs"] : []), ...(find(root, "jk") ? ["jk"] : [])];
     this.syncPanel(space, panel, body, enabled);
     const bottom = find(root, "panel-bottom");
     const mac = w?.platform === "macos";

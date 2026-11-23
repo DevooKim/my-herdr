@@ -11,7 +11,7 @@ const RETRY_MS = 60_000;
 const WEEK_MS = 7 * 24 * 3600_000;
 const TICKS_PER_USD = 1e10;
 
-const here = () => `${appHome()}/mods/agent-usage`;
+const here = () => `${appHome()}/mods/status-right`;
 const time = (text) => (text && !Number.isNaN(Date.parse(text)) ? Date.parse(text) : null);
 const sec = (s) => (typeof s === "number" ? s * 1000 : null);
 

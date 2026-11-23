@@ -1,0 +1,152 @@
+// 푸터 오른쪽 블록. jk 빌드 칩과 에이전트 사용량 칩을 나란히 그린다.
+// props().view에 따라 다른 화면을 그린다.
+//   (없음): 푸터 블록
+//   "usage" 또는 overlay로 열림: 사용량 팝업
+//   "jk-panel": 사이드 패널의 Jenkins 화면
+// 사용량은 shared "agent-usage"에, 푸터에 보일 에이전트는 "agent-usage.chip"({ [id]: boolean })에 둔다.
+
+import { View, div } from "gpui-kit";
+import { h_flex, HoverCard } from "gpui-base";
+import { theme, props, shared, setShared, openOverlay, checking, settings, layout, run } from "herdr";
+import { readAll } from "./sources.js";
+import { panel, heightOf, ahead, level, logo, WIDTH } from "./panel.js";
+import { jkState, refreshJk, running, jkChipBody, jkHover, jkPanel } from "./jk.js";
+
+const POLL_MS = 60_000;
+const KEY = "agent-usage";
+const AT_KEY = "agent-usage.at";
+const CHIP_KEY = "agent-usage.chip";
+const CHIP_DEFAULT = { claude: true, codex: true };
+const POPUP_GAP = 6; // 팝업과 푸터 위쪽 경계 사이 간격
+
+const inChip = (id) => ({ ...CHIP_DEFAULT, ...(shared(CHIP_KEY) ?? {}) })[id] === true;
+const pct = (r) => (r.used === null ? "–" : `${r.used}%`);
+const zoom = () => Number(settings().zoom) || 1;
+
+function find(node, id) {
+  if (!node) return null;
+  if (node.id === id) return node;
+  for (const c of node.children ?? []) {
+    const f = find(c, id);
+    if (f) return f;
+  }
+  return null;
+}
+
+export default class StatusRight extends View {
+  init(_props, cx) {
+    const view = props()?.view ?? (props()?.overlay ? "usage" : null);
+    this.view = view;
+    this.providers = shared(KEY) ?? [];
+    this.at = shared(AT_KEY) ?? null;
+    this.loading = false;
+    this.jkReading = false;
+    this.jkNextAt = 0;
+    if (checking()) return;
+    // 진행 중인 빌드의 경과 시간과 진행 막대는 매초 갱신한다.
+    cx.timer.every(1_000, (cx) => { if (jkState().pipelines?.some(running)) cx.notify(); });
+    if (view === "usage") {
+      cx.timer.every(15_000, (cx) => cx.notify());
+      if (!this.providers.length) this.refresh(cx, false);
+      return;
+    }
+    if (view) return;
+    cx.timer.every(POLL_MS, (cx) => this.refresh(cx, false));
+    this.refresh(cx, false);
+    this.readJk(cx);
+    cx.timer.every(5_000, (cx) => { if (Date.now() >= this.jkNextAt) this.readJk(cx); });
+  }
+
+  refresh(cx, force) {
+    if (this.loading) return;
+    this.loading = true;
+    cx.spawn(async (cx) => {
+      try {
+        this.providers = await readAll(force);
+        this.at = Date.now();
+        setShared(KEY, this.providers);
+        setShared(AT_KEY, this.at);
+      } catch {
+        // 읽기에 실패하면 이전 값을 유지한다.
+      }
+      this.loading = false;
+      cx.notify();
+    });
+  }
+
+  readJk(cx) {
+    if (this.jkReading) return;
+    this.jkReading = true;
+    cx.spawn(async (cx) => {
+      this.jkNextAt = await refreshJk().catch(() => Date.now() + 60_000);
+      this.jkReading = false;
+      cx.notify();
+    });
+  }
+
+  // popup은 포인터에서 아래로 열리고 크기는 zoom만큼 커진다. 그래서 푸터 위쪽 경계 바로 위에 오도록 직접 위치를 준다.
+  // 클릭 이벤트에는 위치가 없어 mouse down에서 받아 둔 위치를 쓴다.
+  openUsage() {
+    const z = zoom();
+    const height = heightOf(this.providers);
+    const p = this.pressed;
+    openOverlay({
+      mod: "status-right",
+      kind: "popup",
+      width: WIDTH,
+      height,
+      ...(p ? { at: { x: Math.max(8, p.x - WIDTH * z + 40), y: Math.max(8, p.top - POPUP_GAP - height * z) } } : {}),
+      props: { view: "usage" },
+    });
+  }
+
+  toggleJkPanel() {
+    const root = layout();
+    const panel = find(root, "panel"), body = find(root, "panel-body");
+    if (panel && !panel.hidden && body?.active === "jk") run("layout.hide", { id: "panel" });
+    else { run("layout.select", { stack: "panel-body", child: "jk" }); run("layout.show", { id: "panel" }); }
+  }
+
+  usageChip(t, p) {
+    const main = p.rows.filter((r) => r.key === "short" || r.key === "week");
+    const rows = main.length ? main : p.rows.slice(0, 1);
+    return h_flex().flex_none().gap(5).items_center()
+      .child(logo(t, p, 13))
+      .children(rows.map((r, i) => h_flex().gap(3)
+        .child(div().text_color(t.dim).child(`${i ? "· " : ""}${r.short}`))
+        .child(div().text_color(level(t, r)).child(pct(r)))))
+      .when(rows.some(ahead), (el) => el.child(div().text_size(9).text_color(t.working).child("▲")));
+  }
+
+  render() {
+    const t = theme();
+    if (this.view === "jk-panel") return jkPanel(t);
+    if (this.view === "usage") {
+      const toggle = (id, cx) => {
+        setShared(CHIP_KEY, { ...CHIP_DEFAULT, ...(shared(CHIP_KEY) ?? {}), [id]: !inChip(id) });
+        cx.notify();
+      };
+      // ↻만 캐시를 건너뛰고 새로 읽는다.
+      return panel(t, this.providers, this.loading, (_e, cx) => { this.refresh(cx, true); cx.notify(); }, { on: inChip, toggle }, this.at);
+    }
+    const shown = this.providers.filter((p) => p.rows.length && inChip(p.id));
+    // 클릭 범위는 칩이 그려진 부분뿐이다.
+    const chipBox = (id) => h_flex().id(id).h_full().px(6).gap(14).items_center().rounded(5).cursor_pointer().hover((s) => s.bg(t.hover));
+    const jkChip = chipBox("jk-chip").on_click(() => this.toggleJkPanel()).child(jkChipBody(t));
+    const jk = HoverCard.new("jk-hover").anchor("bottom_center").open_delay(300).close_delay(100)
+      .trigger(jkChip)
+      .content(div().pb(POPUP_GAP).child(jkHover(t)));
+    const usage = chipBox("usage-chip")
+      .on_mouse_down("left", (e) => {
+        this.pressed = { x: e.position.x, top: e.position.y - (e.local_position?.y ?? 0) };
+      })
+      .on_click(() => this.openUsage())
+      .children(shown.map((p) => this.usageChip(t, p)))
+      .when(!shown.length, (el) => el.child(div().text_color(t.dim).child(this.loading && !this.providers.length ? "사용량 읽는 중…" : "사용량")));
+    return h_flex().size_full().px(8).gap(4).items_center().justify_end()
+      .bg(t.chrome).border_t(1).border_color(t.border)
+      .text_size(11.8).text_color(t.muted)
+      .child(jk)
+      .child(usage);
+  }
+}

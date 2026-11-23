@@ -19,7 +19,7 @@ const SECTION_PAD = 10;
 const LABEL_W = 84;
 const PCT_W = 36;
 const LEFT_W = 52;
-const BAR_W = WIDTH - PAD * 2 - 22 - LABEL_W - PCT_W - LEFT_W - 24;
+const BAR_W = WIDTH - PAD * 2 - LABEL_W - PCT_W - LEFT_W - 8 * 3; // 8 * 3: 한 줄의 칸 사이 gap
 
 const sectionHeight = (p) => SECTION_PAD * 2 + SECTION_HEAD + p.rows.length * ROW + (p.stats ? STATS : 0) + (p.note ? NOTE : 0);
 
