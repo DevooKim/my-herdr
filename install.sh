@@ -54,6 +54,13 @@ done
 
 link "$ROOT/keys.json" "$HOME_DIR/keys.json"
 
+# 테마는 layout이 이름으로 고르므로 모든 프로필에 연결한다.
+mkdir -p "$HOME_DIR/themes"
+for f in "$ROOT"/themes/*.json; do
+  [ -e "$f" ] || continue
+  link "$f" "$HOME_DIR/themes/$(basename "$f")"
+done
+
 if command -v herdr-app >/dev/null 2>&1; then
   for dir in "$ROOT"/mods/*/; do
     herdr-app check "$HOME_DIR/mods/$(basename "$dir")" >/dev/null 2>&1 \

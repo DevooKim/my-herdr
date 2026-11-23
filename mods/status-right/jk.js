@@ -112,12 +112,12 @@ function panelRow(t, p, at) {
     : !p.number ? "빌드 없음"
     : running(p) ? remaining(p, at) || duration(elapsed(p, at))
     : `${duration(Date.now() - p.startedAt)} 전 · ${duration(p.elapsedMs)}`;
-  return clickable(v_flex().mx(4).px(8).py(7).gap(5), t, `jk-row-${p.name}`, p)
+  return clickable(v_flex().px(8).py(7).gap(5).rounded(7), t, `jk-row-${p.name}`, p)
     .child(h_flex().gap(7).items_center().text_size(12.5)
       .child(statusIcon(t, p))
-      .child(div().flex_1().truncate().text_color(p.error ? t.dim : t.foreground).child(p.name))
+      .child(div().flex_1().truncate().text_color(t.foreground).child(p.name))
       .when(Boolean(p.number), (el) => el.child(div().text_color(t.dim).child(`#${p.number}`))))
-    .child(h_flex().pl(19).text_size(11.5).text_color(running(p) ? t.working : t.dim).child(meta))
+    .child(h_flex().pl(19).text_size(11.5).text_color(running(p) ? t.working : t.muted).child(meta))
     .when(running(p), (el) => el.child(h_flex().pl(19).child(progress(t, p, at, 220))));
 }
 
@@ -128,13 +128,15 @@ export function jkPanel(t) {
   const active = all.filter(running);
   const rest = all.filter((p) => !running(p));
   const groups = [...new Set(rest.map((p) => p.group || ""))];
-  const heading = (text) => div().px(12).pt(12).pb(4).text_size(11).font_semibold().text_color(t.dim).child(text);
-  return v_flex().id("jk-panel").size_full().overflow_y_scroll().text_color(t.foreground)
-    .child(h_flex().h(40).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border)
-      .child(svg(JENKINS_ICON).size(15).flex_none().text_color(t.foreground))
-      .child(div().flex_1().text_size(13).font_semibold().child("Jenkins"))
-      .when(Boolean(at), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(`${duration(Date.now() - at)} 전 읽음`))))
-    .when(pipelines === null, (el) => el.child(div().p(12).text_size(12.5).text_color(t.dim).child("읽는 중…")))
-    .when(active.length > 0, (el) => el.child(heading(`진행 중 ${active.length}`)).children(active.map((p) => panelRow(t, p, at))))
-    .children(groups.flatMap((g) => [heading(g || "기타"), ...rest.filter((p) => (p.group || "") === g).map((p) => panelRow(t, p, at))]));
+  const heading = (text) => div().px(8).pt(10).pb(4).text_size(11).font_semibold().text_color(t.muted).child(text);
+  // 틀(둥근 모서리, 배경, 테두리, 헤더)은 다른 패널 mod(Files, Changes 등)와 같게 그린다.
+  return v_flex().id("jk-panel").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border)
+    .text_color(t.foreground).text_size(13)
+    .child(h_flex().h(30).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
+      .child(div().font_semibold().child("Jenkins"))
+      .child(div().flex_1().min_w(0).truncate().text_right().text_size(12).text_color(t.dim).child(at ? `${duration(Date.now() - at)} 전 읽음` : "")))
+    .child(v_flex().id("jk-list").flex_1().min_h(0).overflow_y_scrollbar().p(6)
+      .when(pipelines === null, (el) => el.child(div().p(8).text_size(12).text_color(t.dim).child("읽는 중…")))
+      .when(active.length > 0, (el) => el.child(heading(`진행 중 ${active.length}`)).children(active.map((p) => panelRow(t, p, at))))
+      .children(groups.flatMap((g) => [heading(g || "기타"), ...rest.filter((p) => (p.group || "") === g).map((p) => panelRow(t, p, at))])));
 }

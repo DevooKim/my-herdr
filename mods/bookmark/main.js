@@ -291,7 +291,7 @@ export default class Bookmarks extends View {
       .text_size(13)
       .child(
         h_flex()
-          .h(42)
+          .h(30)
           .flex_none()
           .pl(14)
           .pr(8)

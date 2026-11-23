@@ -280,7 +280,7 @@ export default class Album extends View {
         else if (e.key === "right" || e.key === "space") { cx.stop_propagation(); step(() => this.next(), cx); }
         else if (e.key === "left") { cx.stop_propagation(); step(() => this.prev(), cx); }
       })
-      .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().h(30).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().font_semibold().child("Album"))
         .child(div().flex_1().min_w(0).truncate().text_right().text_size(12).text_color(t.dim).child(caption))
         .child(div().id("album-gear").size(24).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()

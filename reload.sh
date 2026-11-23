@@ -4,7 +4,7 @@
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 HOME_DIR="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
 
-for link in "$HOME_DIR"/mods/* "$HOME_DIR"/layouts/*.json "$HOME_DIR/keys.json"; do
+for link in "$HOME_DIR"/mods/* "$HOME_DIR"/layouts/*.json "$HOME_DIR/keys.json" "$HOME_DIR"/themes/*.json; do
   [ -L "$link" ] || continue
   case "$(readlink "$link")" in "$ROOT"/*) touch -h "$link" ;; esac
 done

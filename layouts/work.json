@@ -336,10 +336,6 @@
     16
   ],
   "window_blur": true,
-  "colors": {
-    "background": "#21252b4d",
-    "canvas": "#21252b90",
-    "chrome": "#00000000"
-  },
-  "terminal_opacity": 0
+  "terminal_opacity": 0,
+  "theme": "my1"
 }

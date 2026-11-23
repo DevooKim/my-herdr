@@ -449,7 +449,7 @@ export default class Prs extends View {
         .on_key_down((e, cx) => { if (e.key === "escape") { cx.stop_propagation(); run("pane.go", { direction: "left" }); } }))
       .text_color(t.foreground)
       .text_size(13.5)
-      .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().h(30).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().flex_none().font_semibold().child(tr("Pull requests")))
         .child(div().flex_1())
         .child(h_flex().id("account").min_w(0).px(7).h(24).gap(5).items_center().rounded(6).cursor_pointer()
