@@ -56,6 +56,8 @@ if command -v herdr-app >/dev/null 2>&1; then
   herdr-app do layout.switch --name "$PROFILE" >/dev/null 2>&1 || true
 fi
 
+"$ROOT/reload.sh"
+
 if [ "$2" = "--glow" ]; then
   sh "$ROOT/glow-core/install.sh"
 fi
