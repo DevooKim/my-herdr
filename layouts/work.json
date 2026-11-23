@@ -260,13 +260,33 @@
         },
         {
           "id": "status",
-          "type": "block",
+          "type": "row",
           "size": {
             "px": 28
           },
-          "content": {
-            "mod": "my-workspace-status"
-          }
+          "resizable": false,
+          "children": [
+            {
+              "id": "status-left",
+              "type": "block",
+              "size": {
+                "weight": 1
+              },
+              "content": {
+                "mod": "my-workspace-status"
+              }
+            },
+            {
+              "id": "status-usage",
+              "type": "block",
+              "size": {
+                "weight": 1
+              },
+              "content": {
+                "mod": "agent-usage"
+              }
+            }
+          ]
         }
       ],
       "resizable": false
