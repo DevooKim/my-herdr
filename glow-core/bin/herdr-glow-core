@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Follows `hc events` and hands agent status changes to glowctl.sh.
+
+herdr-core keeps reporting `done` after someone has looked at the terminal;
+Herdr.app records the look in the `herdr.seen` label (the last turn shown).
+A terminal therefore counts as done only while herdr.seen is behind its turn,
+the same rule Herdr.app uses to turn done into idle.
+
+Exits when the event stream ends (for example a core restart) so launchd starts
+a fresh subscription.
+"""
+import json
+import os
+import select
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+GLOWCTL = os.path.join(HERE, "glowctl.sh")
+HC = os.environ.get("HERDR_GLOW_HC", os.path.expanduser("~/.local/bin/hc"))
+TRACKED = {"blocked", "done", "working", "idle"}
+# Herdr.app marks a finished turn as seen right away when its terminal is on screen.
+# Waiting this long before announcing `done` avoids a toast for an agent already in view.
+DONE_GRACE_SECONDS = 1.5
+REFRESH_TYPES = {"status", "turn", "labels", "finished", "lost", "removed", "created", "restarted"}
+
+APP_NAMES = {"claude-code": "Claude Code", "codex": "Codex", "opencode": "OpenCode", "pi": "Pi"}
+
+
+def log(message):
+    print(time.strftime("%H:%M:%S"), message, file=sys.stderr, flush=True)
+
+
+def effective_status(term):
+    """The status glow should show for one terminal fact object, or None."""
+    if not term or term.get("state") != "live":
+        return None
+    status = term.get("status")
+    if not isinstance(status, dict):
+        return None
+    state = status.get("state")
+    if state not in TRACKED:
+        return None
+    if state == "done":
+        try:
+            seen = int((term.get("labels") or {}).get("herdr.seen", "0"))
+        except ValueError:
+            seen = 0
+        if seen >= int(term.get("turn") or 0):
+            return "idle"
+    return state
+
+
+def title_of(term):
+    status = term.get("status") or {}
+    app = status.get("app") or ""
+    name = APP_NAMES.get(app, app.replace("-", " ").title() or "Agent")
+    where = (term.get("labels") or {}).get("where") or term.get("name") or term.get("address")
+    return f"{where} · {name}"
+
+
+def glowctl(*args):
+    subprocess.run([GLOWCTL, *args], check=False)
+
+
+def hc_get(address):
+    result = subprocess.run([HC, "get", address], capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        return None
+    try:
+        return json.loads(result.stdout)
+    except json.JSONDecodeError:
+        return None
+
+
+class Watcher:
+    def __init__(self):
+        self.shown = {}  # address -> status glowctl last heard about
+        self.pending_done = {}  # address -> monotonic deadline
+
+    def seed(self, terminals):
+        """Adopts a snapshot without pulses or toasts."""
+        glowctl("reset")
+        self.shown.clear()
+        self.pending_done.clear()
+        for term in terminals:
+            status = effective_status(term)
+            if status:
+                self.shown[term["address"]] = status
+                glowctl("seed", status, term["address"])
+        log(f"seeded {len(self.shown)} agent(s)")
+
+    def update(self, address, term, announce=True):
+        status = effective_status(term)
+        if status == "done" and announce and address not in self.pending_done and self.shown.get(address) != "done":
+            self.pending_done[address] = time.monotonic() + DONE_GRACE_SECONDS
+            return
+        if status != "done":
+            self.pending_done.pop(address, None)
+        if status == self.shown.get(address):
+            return
+        if status is None:
+            self.shown.pop(address, None)
+            glowctl("clear", address)
+        else:
+            self.shown[address] = status
+            glowctl("set", status, address, title_of(term))
+        log(f"{address} -> {status}")
+
+    def flush_pending(self):
+        now = time.monotonic()
+        for address, deadline in list(self.pending_done.items()):
+            if deadline <= now:
+                del self.pending_done[address]
+                self.update(address, hc_get(address), announce=False)
+
+    def next_timeout(self):
+        if not self.pending_done:
+            return None
+        return max(0.0, min(self.pending_done.values()) - time.monotonic())
+
+    def handle(self, message):
+        if "terminals" in message:
+            self.seed(message["terminals"])
+            return
+        params = message.get("params") or {}
+        kind = params.get("type")
+        if message.get("method") == "missed" or kind == "missed":
+            # A fresh snapshot follows; nothing to do until it arrives.
+            return
+        if kind in REFRESH_TYPES and params.get("terminal"):
+            address = params["terminal"]
+            self.update(address, None if kind == "removed" else hc_get(address))
+
+
+def main():
+    proc = subprocess.Popen([HC, "events", "--json"], stdout=subprocess.PIPE)
+    watcher = Watcher()
+    log("following hc events")
+    fd = proc.stdout.fileno()
+    buffer = b""
+    while True:
+        ready, _, _ = select.select([fd], [], [], watcher.next_timeout())
+        if ready:
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                break
+            buffer += chunk
+            *lines, buffer = buffer.split(b"\n")
+            for line in lines:
+                if b'"type":"title"' in line:
+                    continue
+                try:
+                    message = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                watcher.handle(message)
+        watcher.flush_pending()
+    log("hc events ended")
+    proc.wait()
+    sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

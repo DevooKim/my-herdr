@@ -1,0 +1,11 @@
+{
+  "place": "none",
+  "title": "Pull requests",
+  "overlay": {
+    "kind": "window",
+    "key": "prs",
+    "width": 460,
+    "height": 700
+  },
+  "focusable": true
+}

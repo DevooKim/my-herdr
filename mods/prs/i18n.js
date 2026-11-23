@@ -1,0 +1,50 @@
+// 영어 문구가 키다. 표에 없는 문구는 영어 그대로 보인다.
+const KO = {
+  "Loading…": "불러오는 중…",
+  "Close": "닫기",
+  "<1m": "<1분",
+  "{n}m": "{n}분",
+  "{n}h": "{n}시간",
+  "{n}d": "{n}일",
+  "Refresh": "새로 고침",
+  "Draft": "초안",
+  "Checks passed": "체크 통과",
+  "Checks failed": "체크 실패",
+  "Checks running": "체크 진행 중",
+  "No checks": "체크 없음",
+  "Pull requests": "PR",
+  "This repo": "이 저장소",
+  "Review requested": "리뷰 요청",
+  "My pull requests": "내 PR",
+  "Nothing here": "없음",
+  "Approved": "승인됨",
+  "Changes requested": "변경 요청",
+  "GitHub account to ask": "조회할 GitHub 계정",
+  "gh default": "gh 기본 계정",
+  "gh default ({name})": "gh 기본 계정 ({name})",
+  "All accounts": "모든 계정",
+  "To agent": "에이전트에게",
+  "Ask {agent} to handle this PR's review comments": "{agent}에게 이 PR의 리뷰 코멘트 대응을 맡겨요",
+  "Check the review comments on {url} and address them.": "{url} PR의 리뷰 코멘트를 확인하고 대응해줘.",
+  "gh isn't installed.": "gh가 설치되어 있지 않아요.",
+  "Open PRs in the repository of the focused terminal's folder": "선택한 터미널 폴더의 저장소에 열린 PR",
+  "My open PRs in every repository": "모든 저장소에서 내가 올린 열린 PR",
+  "Open PRs in every repository waiting for my review": "모든 저장소에서 내 리뷰를 기다리는 PR",
+  "Other pull requests": "다른 PR",
+  "No open pull requests in this repository.": "이 저장소에 열린 PR이 없어요.",
+  "This folder isn't a GitHub repository.": "이 폴더는 GitHub 저장소가 아니에요.",
+  "Focus a terminal on this computer to see its repository's PRs.": "이 컴퓨터의 터미널을 선택하면 그 저장소의 PR이 보여요.",
+  "{account} can't see this repository.": "{account} 계정으로는 이 저장소를 볼 수 없어요.",
+  "None of the signed-in accounts can see this repository.": "로그인된 계정 중 이 저장소를 볼 수 있는 계정이 없어요.",
+  "Pick another account to read it with.": "다른 계정을 골라 보세요.",
+  "Choose an account": "계정 고르기",
+  "Open the repository's pull requests on GitHub": "GitHub에서 이 저장소의 PR 목록 열기",
+  "Mine and review requests are counted for {name}": "'내 PR'과 '리뷰 요청'은 {name} 기준이에요",
+  "{from}–{to} of {total}": "{total}개 중 {from}–{to}",
+};
+
+// tr("{n}h", { n: 3 }): {name} 자리에 값을 넣는다.
+export function tr(text, vars) {
+  const s = KO[text] ?? text;
+  return vars ? s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? "")) : s;
+}
