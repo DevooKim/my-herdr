@@ -202,10 +202,7 @@ export default class Tabs extends View {
         }).child(svg(icon).size(14));
       return HoverCard.new(`panel-tip-${id}`).open_delay(500).close_delay(0).trigger(button).content(tip);
     };
-    // 사이드바와 작업 영역 사이 구분선(layout의 divider)과 같은 색. 색 이름이면 테마에서 찾는다.
-    const dividerColor = root?.divider?.color;
-    const divider = dividerColor ? (t[dividerColor] ?? dividerColor) : t.border;
-    return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(divider)
+    return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => this.wheel(e))
       .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)
