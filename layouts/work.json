@@ -85,7 +85,7 @@
       },
       "min": 44,
       "max": 480,
-      "background": "chrome",
+      "background": "#0000000a",
       "resizable": false
     },
     {
@@ -328,7 +328,7 @@
   ],
   "divider": {
     "width": 1,
-    "color": "#9ca3af"
+    "color": "#ffffff14"
   },
   "titlebar": "none",
   "traffic_lights": [
