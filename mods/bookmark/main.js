@@ -5,6 +5,17 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { run, theme, shared, setShared, focused, spaces, pickFolder, props, openOverlay, closeOverlay, nextCommand } from "herdr";
 
+// 헤더는 my-pane과 같게 테마 background 색의 불투명도만 이 비율로 줄인다.
+const HEADER_OPACITY = 0.2;
+
+// "#rrggbb" 또는 "#rrggbbaa"의 알파에 factor를 곱한다. 다른 표기는 그대로 둔다.
+function fade(color, factor) {
+  const m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(color ?? "");
+  if (!m) return color;
+  const alpha = Math.round((m[2] ? parseInt(m[2], 16) : 255) * factor);
+  return `#${m[1]}${alpha.toString(16).padStart(2, "0")}`;
+}
+
 const KEY = "bookmark.items";
 // The panel copy watches this to start an inline rename asked for from the menu popup.
 const EDIT_KEY = "bookmark.editing";
@@ -281,7 +292,6 @@ export default class Bookmarks extends View {
       .min_h(0)
       .rounded(10)
       .overflow_hidden()
-      .bg(t.background)
       .border_1()
       .border_color(this.fh?.is_focused() ? t.accent : t.border)
       .when(Boolean(this.fh), (el) => el.track_focus(this.fh)
@@ -293,6 +303,7 @@ export default class Bookmarks extends View {
         h_flex()
           .h(30)
           .flex_none()
+          .bg(fade(t.background, HEADER_OPACITY))
           .pl(14)
           .pr(8)
           .gap(8)

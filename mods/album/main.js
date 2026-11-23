@@ -2,6 +2,17 @@ import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { exec, home, appHome, props, theme, run, nextCommand, watchFolder, checking, pickFolder, layout } from "herdr";
 
+// 헤더는 my-pane과 같게 테마 background 색의 불투명도만 이 비율로 줄인다.
+const HEADER_OPACITY = 0.2;
+
+// "#rrggbb" 또는 "#rrggbbaa"의 알파에 factor를 곱한다. 다른 표기는 그대로 둔다.
+function fade(color, factor) {
+  const m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(color ?? "");
+  if (!m) return color;
+  const alpha = Math.round((m[2] ? parseInt(m[2], 16) : 255) * factor);
+  return `#${m[1]}${alpha.toString(16).padStart(2, "0")}`;
+}
+
 // props: { slot: 저장 이름, path: 이미지 파일 또는 폴더, order: "random" | "sequential", interval: 초 }
 // 패널에서 저장한 설정이 props보다 우선한다.
 const IMAGE = /\.(png|jpe?g|gif|webp|bmp|tiff?|svg)$/i;
@@ -267,7 +278,7 @@ export default class Album extends View {
     const file = this.list[this.index];
     const step = (move, cx) => { move(); cx.notify(); };
     const caption = this.editing ? "Settings" : file ? `${base(file)}${this.list.length > 1 ? `  ${this.index + 1}/${this.list.length}` : ""}` : "";
-    return v_flex().id("album").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background)
+    return v_flex().id("album").size_full().min_h(0).rounded(10).overflow_hidden()
       .border_1().border_color(this.fh.is_focused() || this.editing ? t.accent : t.border).track_focus(this.fh)
       .text_color(t.foreground).text_size(13)
       .on_mouse_down("left", (_e, cx) => { if (!this.editing) this.focusPanel(cx); })
@@ -280,7 +291,7 @@ export default class Album extends View {
         else if (e.key === "right" || e.key === "space") { cx.stop_propagation(); step(() => this.next(), cx); }
         else if (e.key === "left") { cx.stop_propagation(); step(() => this.prev(), cx); }
       })
-      .child(h_flex().h(30).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().h(30).flex_none().bg(fade(t.background, HEADER_OPACITY)).px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().font_semibold().child("Album"))
         .child(div().flex_1().min_w(0).truncate().text_right().text_size(12).text_color(t.dim).child(caption))
         .child(div().id("album-gear").size(24).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()

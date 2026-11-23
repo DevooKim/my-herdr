@@ -2,6 +2,17 @@ import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list } from "gpui-base";
 import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, run, nextCommand } from "herdr";
 
+// 헤더는 my-pane과 같게 테마 background 색의 불투명도만 이 비율로 줄인다.
+const HEADER_OPACITY = 0.2;
+
+// "#rrggbb" 또는 "#rrggbbaa"의 알파에 factor를 곱한다. 다른 표기는 그대로 둔다.
+function fade(color, factor) {
+  const m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(color ?? "");
+  if (!m) return color;
+  const alpha = Math.round((m[2] ? parseInt(m[2], 16) : 255) * factor);
+  return `#${m[1]}${alpha.toString(16).padStart(2, "0")}`;
+}
+
 function location() {
   const space = spaces().find((s) => s.active), f = focused();
   const pane = f?.pane ? panes().find(p => p.pane === f.pane) : null;
@@ -198,13 +209,13 @@ export default class Changes extends View {
     if (key() !== this.context) this.refresh(cx);
     const t = theme(), add = this.files.reduce((n, f) => n + f.add, 0), del = this.files.reduce((n, f) => n + f.del, 0);
     const enabled = Boolean(this.message.trim() && this.root && !this.busy && !this.loading);
-    return v_flex().id("changes").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(this.fh.is_focused() || this.typing ? t.accent : t.border)
+    return v_flex().id("changes").size_full().min_h(0).rounded(10).overflow_hidden().border_1().border_color(this.fh.is_focused() || this.typing ? t.accent : t.border)
       .on_mouse_down("left", (_e, cx) => { if (!(this.typing)) this.focusPanel(cx); }).text_color(t.foreground).text_size(13).track_focus(this.handle)
       .on_key_down((e, cx) => {
         if (e.key === "escape" && this.typing) { this.typing = false; this.focusPanel(cx); cx.stop_propagation(); }
         else if (e.key === "escape") { cx.stop_propagation(); run("pane.go", { direction: "left" }); }
       })
-      .child(h_flex().h(30).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().h(30).flex_none().bg(fade(t.background, HEADER_OPACITY)).px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().font_semibold().child("Changes"))
         .child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted).child(`${this.files.length} files`))
         .child(div().flex_1()).child(div().text_size(11).text_color(t.ansi2).child(`+${add}`)).child(div().text_size(11).text_color(t.ansi1).child(`−${del}`)))

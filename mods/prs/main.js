@@ -8,6 +8,17 @@ import { tr } from "./i18n.js";
 import { pager } from "./pager.js";
 import { cached, fetchMissing, pathOf } from "./avatars.js";
 
+// 헤더는 my-pane과 같게 테마 background 색의 불투명도만 이 비율로 줄인다.
+const HEADER_OPACITY = 0.2;
+
+// "#rrggbb" 또는 "#rrggbbaa"의 알파에 factor를 곱한다. 다른 표기는 그대로 둔다.
+function fade(color, factor) {
+  const m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(color ?? "");
+  if (!m) return color;
+  const alpha = Math.round((m[2] ? parseInt(m[2], 16) : 255) * factor);
+  return `#${m[1]}${alpha.toString(16).padStart(2, "0")}`;
+}
+
 const POLL_MS = 180_000; // the shown page rereads this often; going back to a page read sooner shows it as read
 const FILTER_KEY = "prs.filter";
 const COLLAPSED_KEY = "prs.collapsed"; // 접어 둔 저장소(owner/repo)와 구역(section:<id>) 목록
@@ -441,7 +452,6 @@ export default class Prs extends View {
       .min_h(0)
       .rounded(10)
       .overflow_hidden()
-      .bg(t.background)
       .border_1()
       .border_color(this.fh?.is_focused() ? t.accent : t.border)
       .when(Boolean(this.fh), (el) => el.track_focus(this.fh)
@@ -449,7 +459,7 @@ export default class Prs extends View {
         .on_key_down((e, cx) => { if (e.key === "escape") { cx.stop_propagation(); run("pane.go", { direction: "left" }); } }))
       .text_color(t.foreground)
       .text_size(13.5)
-      .child(h_flex().h(30).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().h(30).flex_none().bg(fade(t.background, HEADER_OPACITY)).px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().flex_none().font_semibold().child(tr("Pull requests")))
         .child(div().flex_1())
         .child(h_flex().id("account").min_w(0).px(7).h(24).gap(5).items_center().rounded(6).cursor_pointer()

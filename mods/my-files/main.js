@@ -3,6 +3,17 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState } from "gpui-base";
 import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window, run, nextCommand } from "herdr";
 
+// 헤더는 my-pane과 같게 테마 background 색의 불투명도만 이 비율로 줄인다.
+const HEADER_OPACITY = 0.2;
+
+// "#rrggbb" 또는 "#rrggbbaa"의 알파에 factor를 곱한다. 다른 표기는 그대로 둔다.
+function fade(color, factor) {
+  const m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(color ?? "");
+  if (!m) return color;
+  const alpha = Math.round((m[2] ? parseInt(m[2], 16) : 255) * factor);
+  return `#${m[1]}${alpha.toString(16).padStart(2, "0")}`;
+}
+
 function location() {
   const space = spaces().find(s => s.active), f = focused();
   const pane = f?.pane ? panes().find(p => p.pane === f.pane) : null;
@@ -185,10 +196,10 @@ export default class Files extends View {
   render(cx) {
     if (key() !== this.context?.key) this.refresh(cx);
     const t = theme();
-    return v_flex().id("files").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(this.fh.is_focused() ? t.accent : t.border).track_focus(this.fh)
+    return v_flex().id("files").size_full().min_h(0).rounded(10).overflow_hidden().border_1().border_color(this.fh.is_focused() ? t.accent : t.border).track_focus(this.fh)
       .on_mouse_down("left", (_e, cx) => { if (!(this.file)) this.focusPanel(cx); })
       .on_key_down((e, cx) => { if (e.key === "escape") { cx.stop_propagation(); run("pane.go", { direction: "left" }); } }).text_color(t.foreground).text_size(13)
-      .child(h_flex().h(30).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().h(30).flex_none().bg(fade(t.background, HEADER_OPACITY)).px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .when(Boolean(this.file), el => el.child(div().id("files-back").w(20).cursor_pointer().text_color(t.muted).on_click((_e, cx) => { this.show(null); cx.notify(); }).child("←")))
         .child(div().font_semibold().child("Files"))
         .child(div().flex_1().min_w(0).truncate().text_right().text_size(12).text_color(t.dim).child(this.file ?? this.root?.split(/[\\/]/).pop() ?? "")))
