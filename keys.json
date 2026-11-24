@@ -97,7 +97,7 @@
     "ctrl-b -": "pane.split:down",
     "ctrl-b x": "close-guard.pane",
     "ctrl-b z": "pane.zoom",
-    "ctrl-b w": "mod.open:picker",
+    "ctrl-b w": "mod.open:cast",
     "ctrl-b shift-w": "mod.open:bg",
     "ctrl-b shift-k": "bg.keep",
     "ctrl-b shift-d": "space.close",
