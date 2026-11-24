@@ -47,9 +47,10 @@ export default class CloseGuard extends View {
           if (f?.tab) open("tab", f.tab);
           else run("tab.close");
         } else if (c === "pane") {
-          // 레이아웃의 터미널 블록처럼 pane이 없는 포커스는 묻지 않고 원래 명령에 맡긴다.
+          // peek처럼 겹쳐 뜬 창의 터미널이 키보드를 잡고 있으면 pane이 null이다. 이때 pane.close는
+          // 창 아래의 pane을 닫으므로, 대신 맨 위 창을 닫는다.
           if (f?.pane) open("pane", f.pane);
-          else run("pane.close");
+          else run("overlay.close");
         }
       }
     });
