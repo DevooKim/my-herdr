@@ -3,7 +3,7 @@ import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list } from "gp
 import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, run, nextCommand } from "herdr";
 
 // 헤더는 my-pane과 같게 테마 background 색의 불투명도만 이 비율로 줄인다.
-const HEADER_OPACITY = 0.2;
+const HEADER_OPACITY = 0.1;
 
 // "#rrggbb" 또는 "#rrggbbaa"의 알파에 factor를 곱한다. 다른 표기는 그대로 둔다.
 function fade(color, factor) {
