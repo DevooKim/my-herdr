@@ -627,6 +627,7 @@ export default class Spaces extends View {
       .when(a.background || a.sub, (el) => el.child(div().flex_none().text_color(t.dim).child(a.background ? "(b)" : "(p)")))
       .when(Boolean(a.program?.icon), (el) => el.child(programIcon(a.program, 14, t.foreground)))
       .child(div().flex_1().min_w(0).truncate().text_color(idle ? t.muted : t.foreground).child(this.agentLabel(a, space, underTab)))
+      .when(Boolean(a.address), (el) => el.child(div().flex_none().px(5).h(16).flex().items_center().rounded(4).border_1().border_color(t.border).bg(t.hover).text_size(10).text_color(t.foreground).child(a.address)))
       .when(!a.plain, (el) => el.child(this.agentStatus(t, a)));
     return h_flex()
       .id(`agent-${a.address}`)
