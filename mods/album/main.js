@@ -20,11 +20,34 @@ const DEFAULT_INTERVAL = 30;
 
 const expand = (p) => (p ?? "").trim().replace(/^~(?=$|\/)/, home());
 const base = (p) => p.split("/").pop();
-const dirname = (p) => p.slice(0, p.lastIndexOf("/")) || "/";
 
-// image() reads only below the app folder, so each source folder is reached through a link there.
-const LINKS = "data/album";
-const linkName = (dir) => dir.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+/, "");
+// image()는 앱 폴더 아래만 읽고, 큰 원본을 GPU가 크게 축소하면 계단현상이 생긴다.
+// 그래서 긴 변이 MAX_EDGE보다 큰 이미지는 sips로 줄인 사본을, 나머지는 원본 링크를 캐시 폴더에 두고 그것을 그린다.
+// 캐시 이름은 원본 경로·수정 시각·MAX_EDGE의 해시라서 원본이 바뀌면 새로 만든다.
+const CACHE = "data/album-cache";
+const MAX_EDGE = 800;
+const PREPARE = `
+src=$1 dir=$2 max=$3
+[ -f "$src" ] || exit 1
+mkdir -p "$dir" || exit 1
+key=$(printf '%s\\n%s\\n%s' "$src" "$(stat -f %m "$src")" "$max" | md5 -q) || exit 1
+for f in "$dir/$key".*; do [ -e "$f" ] && { basename "$f"; exit 0; }; done
+ext=$(printf '%s' "\${src##*.}" | tr A-Z a-z)
+edge=0
+case $ext in
+  gif|svg) ;;
+  *) edge=$(sips -g pixelWidth -g pixelHeight "$src" 2>/dev/null | awk '/pixel(Width|Height)/ { if ($2 > m) m = $2 } END { print m + 0 }') ;;
+esac
+if [ "$edge" -gt "$max" ]; then
+  case $ext in jpg|jpeg) out=$key.jpg; opts="-s format jpeg -s formatOptions high" ;; *) out=$key.png; opts="-s format png" ;; esac
+  sips $opts -Z "$max" "$src" --out "$dir/.$out" >/dev/null || exit 1
+  mv "$dir/.$out" "$dir/$out" || exit 1
+else
+  out=$key.$ext
+  ln -sfn "$src" "$dir/$out" || exit 1
+fi
+echo "$out"
+`;
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -67,6 +90,8 @@ export default class Album extends View {
     this.list = [];
     this.index = -1;
     this.bag = [];
+    // 원본 경로 → 캐시 경로. 만드는 중이면 null, 실패하면 false.
+    this.cache = new Map();
     this.error = null;
     this.editing = false;
     this.storeKey = `album:${props()?.slot ?? "default"}`;
@@ -93,23 +118,36 @@ export default class Album extends View {
     };
   }
 
-  async link(dir) {
-    const name = linkName(dir);
-    const r = await exec("sh", ["-c", 'mkdir -p "$1" && ln -sfn "$2" "$1/$3"', "album", `${appHome()}/${LINKS}`, dir, name], { timeout: 5000 }).catch(() => null);
-    if (!r || r.code !== 0) throw new Error(r?.stderr?.trim() || `Cannot link ${dir}`);
-    return `${LINKS}/${name}`;
+  prepare(file, cx) {
+    if (!file || this.cache.has(file)) return;
+    const cache = this.cache;
+    cache.set(file, null);
+    cx.spawn(async (cx) => {
+      const r = await exec("sh", ["-c", PREPARE, "album", file, `${appHome()}/${CACHE}`, String(MAX_EDGE)], { timeout: 30000 }).catch(() => null);
+      const name = r?.code === 0 ? r.stdout.trim() : "";
+      cache.set(file, name ? `${CACHE}/${name}` : false);
+      cx.notify();
+    });
+  }
+
+  // 다음에 보여 줄 이미지. 무작위 순서에서 섞을 목록이 비었으면 아직 정해지지 않았다.
+  upcoming() {
+    const n = this.list.length;
+    if (n < 2) return null;
+    if (!this.config().random) return this.list[(this.index + 1) % n];
+    return this.bag.length ? this.list[this.bag[this.bag.length - 1]] : null;
   }
 
   async scan(path) {
     if (IMAGE.test(path)) {
       const r = await exec("test", ["-f", path]).catch(() => null);
       if (!r || r.code !== 0) throw new Error(`No such image: ${path}`);
-      return { dir: null, files: [path], shown: await this.link(dirname(path)) };
+      return { dir: null, files: [path] };
     }
     const r = await exec("find", [path, "-maxdepth", "1", "-type", "f"], { timeout: 5000 }).catch(() => null);
     if (!r || r.code !== 0) throw new Error(r?.stderr?.trim() || `Cannot read ${path}`);
     const files = r.stdout.split("\n").filter((f) => IMAGE.test(f)).sort((a, b) => a.localeCompare(b));
-    return { dir: path, files, shown: await this.link(path) };
+    return { dir: path, files };
   }
 
   load(cx) {
@@ -121,10 +159,10 @@ export default class Album extends View {
     if (!path) { this.list = []; this.index = -1; this.error = "Set a folder or image in ⚙"; return; }
     cx.spawn(async (cx) => {
       try {
-        const { dir, files, shown } = await this.scan(path);
+        const { dir, files } = await this.scan(path);
         if (path !== this.path) return;
         const current = this.list[this.index];
-        this.shown = shown;
+        this.cache = new Map();
         this.list = files;
         this.bag = [];
         this.index = files.indexOf(current);
@@ -276,6 +314,15 @@ export default class Album extends View {
     const c = this.config();
     if ((c.path !== this.path || c.interval !== this.interval) && !checking()) this.load(cx);
     const file = this.list[this.index];
+    const ready = file ? this.cache.get(file) : undefined;
+    if (!checking()) {
+      if (file && ready === undefined) this.prepare(file, cx);
+      else if (ready) this.prepare(this.upcoming(), cx);
+    }
+    if (ready) this.lastSrc = ready;
+    // 사본을 만드는 동안에는 직전 이미지를 그대로 둔다.
+    const src = ready || (ready === null && file ? this.lastSrc : null);
+    const message = this.error ?? (ready === false ? `Cannot show ${base(file)}` : "Loading…");
     const step = (move, cx) => { move(); cx.notify(); };
     const caption = this.editing ? "Settings" : file ? `${base(file)}${this.list.length > 1 ? `  ${this.index + 1}/${this.list.length}` : ""}` : "";
     return v_flex().id("album").size_full().min_h(0).rounded(10).overflow_hidden()
@@ -302,6 +349,6 @@ export default class Album extends View {
       .when(this.editing, (el) => el.child(this.settings(t)))
       .when(!this.editing, (el) => el.child(div().id("album-image").flex_1().min_h(0).p(8).flex().items_center().justify_center().cursor_pointer()
         .on_click((_e, cx) => step(() => this.next(), cx))
-        .child(file && this.shown ? image(`${this.shown}/${base(file)}`).size_full() : div().text_size(12).text_color(t.dim).child(this.error ?? "Loading…"))));
+        .child(src ? image(src).size_full() : div().text_size(12).text_color(t.dim).child(message))));
   }
 }
