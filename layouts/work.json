@@ -307,6 +307,17 @@
               }
             },
             {
+              "id": "close-guard",
+              "type": "block",
+              "size": {
+                "px": 0
+              },
+              "resizable": false,
+              "content": {
+                "mod": "close-guard"
+              }
+            },
+            {
               "id": "status-left",
               "type": "block",
               "size": {
