@@ -1,4 +1,4 @@
-// 푸터 오른쪽 블록. jk 빌드 칩과 에이전트 사용량 칩을 나란히 그린다.
+// 푸터 오른쪽 블록. 시스템 CPU·메모리 칩, jk 빌드 칩, 에이전트 사용량 칩을 나란히 그린다.
 // props().view에 따라 다른 화면을 그린다.
 //   (없음): 푸터 블록
 //   "usage" 또는 overlay로 열림: 사용량 팝업
@@ -11,8 +11,10 @@ import { theme, props, shared, setShared, openOverlay, checking, settings, layou
 import { readAll } from "./sources.js";
 import { panel, heightOf, ahead, level, logo, WIDTH } from "./panel.js";
 import { jkState, refreshJk, running, jkChipBody, jkHover, jkPanel } from "./jk.js";
+import { refreshSys, sysChip } from "./sys.js";
 
 const POLL_MS = 60_000;
+const SYS_POLL_MS = 5_000;
 const KEY = "agent-usage";
 const AT_KEY = "agent-usage.at";
 const CHIP_KEY = "agent-usage.chip";
@@ -55,6 +57,18 @@ export default class StatusRight extends View {
     this.refresh(cx, false);
     this.readJk(cx);
     cx.timer.every(5_000, (cx) => { if (Date.now() >= this.jkNextAt) this.readJk(cx); });
+    this.readSys(cx);
+    cx.timer.every(SYS_POLL_MS, (cx) => this.readSys(cx));
+  }
+
+  readSys(cx) {
+    if (this.sysReading) return;
+    this.sysReading = true;
+    cx.spawn(async (cx) => {
+      await refreshSys().catch(() => {});
+      this.sysReading = false;
+      cx.notify();
+    });
   }
 
   refresh(cx, force) {
@@ -146,6 +160,7 @@ export default class StatusRight extends View {
     return h_flex().size_full().px(8).gap(4).items_center().justify_end()
       .bg(t.chrome).border_t(1).border_color(t.border)
       .text_size(11.8).text_color(t.muted)
+      .child(sysChip(t))
       .child(jk)
       .child(usage);
   }
