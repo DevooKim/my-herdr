@@ -1,11 +1,13 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { theme, exec, checking, panes, spaces } from "herdr";
+import { theme, exec, checking, panes, spaces, props, settings, openOverlay } from "herdr";
+import { BranchesPopup, WIDTH, HEIGHT } from "./branches.js";
 
 // macOS가 입력 소스 전환을 mod에 알려주지 않으므로 짧은 간격으로 읽는다.
 const INPUT_POLL_MS = 700;
 // 파일 수정은 알림이 없어 git 상태도 주기적으로 다시 읽는다.
 const GIT_POLL_MS = 3000;
+const POPUP_GAP = 6; // 브랜치 팝업과 푸터 위쪽 경계 사이 간격
 
 async function readInputSource() {
   const r = await exec("defaults", ["read", "com.apple.HIToolbox", "AppleSelectedInputSources"], { timeout: 2000 }).catch(() => null);
@@ -30,6 +32,11 @@ async function readGit(cwd) {
 
 export default class WorkspaceStatus extends View {
   init(_props, cx) {
+    // 브랜치 팝업도 같은 mod로 연다.
+    if (props()?.view === "branches") {
+      this.popup = new BranchesPopup(cx);
+      return;
+    }
     this.input = null;
     this.cwd = null;
     this.git = null;
@@ -66,13 +73,34 @@ export default class WorkspaceStatus extends View {
     });
   }
 
+  // popup은 포인터에서 아래로 열리고 크기는 zoom만큼 커진다. 그래서 푸터 위쪽 경계 바로 위에 오도록 직접 위치를 준다.
+  // 클릭 이벤트에는 위치가 없어 mouse down에서 받아 둔 위치를 쓴다.
+  openBranches() {
+    const z = Number(settings().zoom) || 1;
+    const p = this.pressed;
+    openOverlay({
+      mod: "my-workspace-status",
+      kind: "popup",
+      width: WIDTH,
+      height: HEIGHT,
+      ...(p ? { at: { x: Math.max(8, p.x - 20), y: Math.max(8, p.top - POPUP_GAP - HEIGHT * z) } } : {}),
+      props: { view: "branches", cwd: this.cwd },
+    });
+  }
+
   render(cx) {
+    if (this.popup) return this.popup.render();
     const t = theme();
     // 포커스가 다른 폴더로 옮겨 가면 다음 주기를 기다리지 않고 바로 읽는다.
     if (!checking() && this.target() !== this.cwd) this.refreshGit(cx);
     const g = this.cwd ? this.git : null;
-    return h_flex().size_full().px(14).gap(14).items_center().bg(t.chrome).border_t(1).border_color(t.border).text_size(11.8)
-      .when(Boolean(g?.branch), el => el.child(h_flex().gap(6).items_center().text_color(t.muted)
+    return h_flex().size_full().px(8).gap(14).items_center().bg(t.chrome).border_t(1).border_color(t.border).text_size(11.8)
+      .when(Boolean(g?.branch), el => el.child(h_flex().id("branch-chip").h_full().px(6).gap(6).items_center().rounded(5).cursor_pointer()
+        .text_color(t.muted).hover((s) => s.bg(t.hover))
+        .on_mouse_down("left", (e) => {
+          this.pressed = { x: e.position.x, top: e.position.y - (e.local_position?.y ?? 0) };
+        })
+        .on_click(() => this.openBranches())
         .child(svg("mods/workspace-chrome/branch.svg").size(13))
         .child(g.branch)
         .when(g.ahead > 0, el => el.child(div().text_color(t.ansi2).child(`↑${g.ahead}`)))
