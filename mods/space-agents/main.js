@@ -569,10 +569,16 @@ export default class Spaces extends View {
     const base = r.tree ? [r.tree === "├─"] : [];
     const more = !r.tree && r.kids > 0;
     const rows = [];
+    // 줄마다 그 터미널이 띄운 백그라운드 하위 에이전트를 한 단계 들여 바로 아래에 둔다.
+    const kidsOf = (a) => (this.background.get(a.address) ?? []).map((k) => ({ a: k, under: true, kids: kidsOf(k) }));
+    const draw = (node, ancestors, last) => {
+      rows.push(this.agentRow(node.a, r.w, t, guides(ancestors, last, 26, t.dim), node.under));
+      node.kids.forEach((k, i) => draw(k, [...ancestors, !last], i === node.kids.length - 1));
+    };
     if (!spaceFolded(r.w)) groups.forEach((group, gi) => {
-      const lastGroup = gi === groups.length - 1 && !more;
-      rows.push(this.agentRow(group[0], r.w, t, guides(base, lastGroup, 26, t.dim), false));
-      group.slice(1).forEach((a, j) => rows.push(this.agentRow(a, r.w, t, guides([...base, !lastGroup], j === group.length - 2, 26, t.dim), true)));
+      const [first, ...rest] = group;
+      const kids = [...kidsOf(first), ...rest.map((a) => ({ a, under: true, kids: kidsOf(a) }))];
+      draw({ a: first, under: false, kids }, base, gi === groups.length - 1 && !more);
     });
     // 스페이스 사이 간격. 워크트리 스페이스는 메인 스페이스의 가지라 띄우지 않는다.
     return v_flex().flex_none().when(!r.tree, (el) => el.pt(8)).child(this.row(r, t)).children(rows);
@@ -580,6 +586,7 @@ export default class Spaces extends View {
 
   // underTab: 탭의 첫 pane이 아니면 탭 이름 대신 pane 자체의 제목을 쓴다.
   agentLabel(a, space, underTab) {
+    if (a.background) return a.name || a.program?.name || a.address;
     const tab = underTab ? null : space.tabs?.find((x) => x.id === a.tab);
     if (a.plain) {
       if (tab?.named && tab.name !== a.program?.name) return tab.name;
@@ -617,6 +624,7 @@ export default class Spaces extends View {
       .border_1()
       .border_color(current ? t.accent : "#00000000")
       .when(!current, (el) => el.hover((s) => s.bg(t.hover)))
+      .when(a.background || a.sub, (el) => el.child(div().flex_none().text_color(t.dim).child(a.background ? "(b)" : "(p)")))
       .when(Boolean(a.program?.icon), (el) => el.child(programIcon(a.program, 14, t.foreground)))
       .child(div().flex_1().min_w(0).truncate().text_color(idle ? t.muted : t.foreground).child(this.agentLabel(a, space, underTab)))
       .when(!a.plain, (el) => el.child(this.agentStatus(t, a)));
@@ -630,7 +638,7 @@ export default class Spaces extends View {
       .items_center()
       .text_size(12.5)
       .cursor_pointer()
-      .on_click(() => run("pane.focus", { pane: a.pane }))
+      .on_click(() => (a.background ? run("terminal.peek", { terminal: a.address }) : run("pane.focus", { pane: a.pane })))
       .child(tree)
       .child(body);
   }
@@ -672,15 +680,27 @@ export default class Spaces extends View {
     this.agentsBySpace = new Map();
     const spaceOfTab = new Map(spaces().flatMap((sp) => (sp.tabs ?? []).map((tab) => [tab.id, sp.id])));
     const reported = new Map(agents().map((a) => [a.pane, a]));
-    const cwdOf = new Map(terminals().map((x) => [x.address, x.cwd]));
-    for (const pane of panes()) {
+    const all = terminals();
+    const ps = panes();
+    const cwdOf = new Map(all.map((x) => [x.address, x.cwd]));
+    const sub = new Set(all.filter((x) => x.parent).map((x) => x.address));
+    for (const pane of ps) {
       if (!pane.terminal) continue;
       const agent = pane.program?.agent || this.agentKeys.has(pane.program?.key);
       const r = reported.get(pane.pane);
-      const a = { ...(r ?? { address: pane.terminal, pane: pane.pane, tab: pane.tab, space: spaceOfTab.get(pane.tab), status: null, program: pane.program, title: pane.title, focused: pane.focused }), cwd: pane.cwd ?? cwdOf.get(pane.terminal), plain: !agent };
+      const a = { ...(r ?? { address: pane.terminal, pane: pane.pane, tab: pane.tab, space: spaceOfTab.get(pane.tab), status: null, program: pane.program, title: pane.title, focused: pane.focused }), cwd: pane.cwd ?? cwdOf.get(pane.terminal), plain: !agent, sub: sub.has(pane.terminal) };
       if (!a.space) continue;
       if (!this.agentsBySpace.has(a.space)) this.agentsBySpace.set(a.space, []);
       this.agentsBySpace.get(a.space).push(a);
+    }
+    // pane 없이 도는 하위 에이전트(백그라운드)를 부모 주소별로 모은다. 부모 줄이 목록에 없으면 보이지 않는다.
+    const inPane = new Set(ps.map((p) => p.terminal).filter(Boolean));
+    this.background = new Map();
+    for (const x of all) {
+      if (x.state !== "live" || !x.parent || inPane.has(x.address)) continue;
+      if (!this.background.has(x.parent)) this.background.set(x.parent, []);
+      const agent = Boolean(x.agent) || x.program?.agent || this.agentKeys.has(x.program?.key);
+      this.background.get(x.parent).push({ address: x.address, name: x.name, status: x.status ?? null, program: x.program, cwd: x.cwd, plain: !agent, background: true });
     }
     const list = this.grouped(t, collapsed);
     // agent.next / agent.prev follow the order shown: spaces top to bottom, agents under each.

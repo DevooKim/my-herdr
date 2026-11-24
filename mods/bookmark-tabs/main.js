@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle, HoverCard } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings, nextCommand, keys } from "herdr";
+import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings, nextCommand, keys, terminals } from "herdr";
 
 const PANELS = [
   { id: "files", name: "Files", icon: "mods/files/file.svg" },
@@ -153,10 +153,13 @@ export default class Tabs extends View {
     const sideBg = find(layout(), "sidebar")?.background ?? t.raised;
     // 테두리는 사이드바 구분선보다 밝게 둔다. 구분선 색 그대로면 탭 경계가 거의 보이지 않는다.
     const sideBorder = "#ffffff66";
+    // 다른 터미널이 띄운 하위 에이전트에 pane을 준 탭은 이름 앞에 (p)를 붙인다.
+    const subs = new Set(terminals().filter(x => x.parent).map(x => x.address));
     const item = (c, i) => {
       const lead = panes().find(p => p.tab === c.id && p.program?.agent) ?? panes().find(p => p.tab === c.id);
       const program = lead?.program;
       const name = label(c, lead);
+      const sub = Boolean(lead?.terminal) && subs.has(lead.terminal);
       return h_flex().id(`tab-${c.id}`).h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
         // A rename or status dot on this or an earlier tab can push the active one out.
         .when(i <= active, el => el.on_size_change((_size, cx) => { this.scroll.scroll_to_item(active); cx.notify(); }))
@@ -170,6 +173,7 @@ export default class Tabs extends View {
           else run("tab.select", { id: c.id });
         })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
+        .when(sub, el => el.child(div().flex_none().text_color(t.dim).child("(p)")))
         .when(Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
         .child(div().max_w(170).truncate().child(c.zoomed ? `${name} Z` : name))
         .when(c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))

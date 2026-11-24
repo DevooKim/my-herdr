@@ -6,7 +6,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { panes, props, run, theme, home, layout } from "herdr";
+import { panes, props, run, theme, home, layout, terminals } from "herdr";
 
 // 헤더는 테마 background 색을 쓰되 불투명도만 이 비율로 줄인다.
 const HEADER_OPACITY = 0.1;
@@ -75,6 +75,8 @@ export default class Pane extends View {
     const pic = icon(p.program, 14, t.dim);
     const st = p.status;
     const pane = p.pane;
+    // 다른 터미널이 띄운 하위 에이전트는 pane을 거두고 백그라운드로 돌려보낼 수 있다.
+    const sub = Boolean(p.terminal) && terminals().some((x) => x.address === p.terminal && x.parent);
     const frame = paneFrame(layout());
     const bottom = frame?.header?.position === "bottom";
     // 테두리 안쪽에 맞도록 프레임 반경에서 테두리 두께를 뺀다.
@@ -107,6 +109,18 @@ export default class Pane extends View {
         .child(this.button(t, `ph-x-${pane}`, "close", "pane.close", { pane })))
       .when(Boolean(p.branch), el => el.child(h_flex().flex_none().max_w(220).gap(4).items_center().text_color(t.dim)
         .child(svg("mods/workspace-chrome/branch.svg").size(12).flex_none())
-        .child(div().truncate().child(p.branch))));
+        .child(div().truncate().child(p.branch))))
+      // 호버 버튼이 나타나도 자리가 움직이지 않도록 맨 오른쪽에 둔다.
+      .when(sub, el => el.child(div()
+        .id(`ph-p-${pane}`)
+        .flex_none()
+        .px(8)
+        .py(2)
+        .rounded(5)
+        .text_color(t.muted)
+        .cursor_pointer()
+        .hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .on_click((_e, cx) => { cx.stop_propagation(); run("terminal.park", { terminal: p.terminal }); })
+        .child("↙ park")));
   }
 }
