@@ -16,10 +16,15 @@ async function readBranches(cwd) {
   });
 }
 
+// 푸터 copy와 팝업 copy는 이 모듈을 함께 쓴다. 브랜치 칩을 다시 눌렀을 때 팝업을 닫는 데 쓴다.
+// 칩 밖을 누른 것으로 보고 Herdr가 팝업을 먼저 닫을 수 있어, 닫힌 시각도 남겨 같은 누름으로 다시 열리지 않게 한다.
+export const branchesState = { open: null, closedAt: 0 };
+
 // my-workspace-status의 View가 props().view === "branches"일 때 이 객체에 init 이후를 맡긴다.
 export class BranchesPopup {
   constructor(cx) {
     this.cwd = props().cwd;
+    branchesState.open = props().overlay;
     this.branches = null;
     this.error = null;
     this.busy = null;
@@ -47,6 +52,11 @@ export class BranchesPopup {
 
   close() {
     closeOverlay(props().overlay);
+  }
+
+  closed() {
+    if (branchesState.open === props().overlay) branchesState.open = null;
+    branchesState.closedAt = Date.now();
   }
 
   checkout(b, cx) {

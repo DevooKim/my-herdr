@@ -1,13 +1,14 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { theme, exec, checking, panes, spaces, props, settings, openOverlay } from "herdr";
-import { BranchesPopup, WIDTH, HEIGHT } from "./branches.js";
+import { theme, exec, checking, panes, spaces, props, settings, openOverlay, closeOverlay, focused, setShared, run } from "herdr";
+import { BranchesPopup, WIDTH, HEIGHT, branchesState } from "./branches.js";
 
 // macOS가 입력 소스 전환을 mod에 알려주지 않으므로 짧은 간격으로 읽는다.
 const INPUT_POLL_MS = 700;
 // 파일 수정은 알림이 없어 git 상태도 주기적으로 다시 읽는다.
 const GIT_POLL_MS = 3000;
 const POPUP_GAP = 6; // 브랜치 팝업과 푸터 위쪽 경계 사이 간격
+const REOPEN_GUARD_MS = 400;
 
 async function readInputSource() {
   const r = await exec("defaults", ["read", "com.apple.HIToolbox", "AppleSelectedInputSources"], { timeout: 2000 }).catch(() => null);
@@ -50,6 +51,10 @@ export default class WorkspaceStatus extends View {
     cx.timer.every(GIT_POLL_MS, (cx) => this.refreshGit(cx));
   }
 
+  close() {
+    this.popup?.closed();
+  }
+
   // 원격 머신의 space는 이 컴퓨터에서 git을 돌릴 수 없으므로 표시하지 않는다.
   target() {
     if (spaces().find((s) => s.active)?.machine) return null;
@@ -71,6 +76,12 @@ export default class WorkspaceStatus extends View {
       this.cwd = cwd;
       if (JSON.stringify(git) !== JSON.stringify(this.git)) { this.git = git; cx.notify(); }
     });
+  }
+
+  toggleBranches() {
+    if (this.wasOpen) return closeOverlay(this.wasOpen);
+    if (Date.now() - branchesState.closedAt < REOPEN_GUARD_MS) return;
+    this.openBranches();
   }
 
   // popup은 포인터에서 아래로 열리고 크기는 zoom만큼 커진다. 그래서 푸터 위쪽 경계 바로 위에 오도록 직접 위치를 준다.
@@ -98,14 +109,24 @@ export default class WorkspaceStatus extends View {
       .when(Boolean(g?.branch), el => el.child(h_flex().id("branch-chip").h_full().px(6).gap(6).items_center().rounded(5).cursor_pointer()
         .text_color(t.muted).hover((s) => s.bg(t.hover))
         .on_mouse_down("left", (e) => {
+          this.wasOpen = branchesState.open;
           this.pressed = { x: e.position.x, top: e.position.y - (e.local_position?.y ?? 0) };
         })
-        .on_click(() => this.openBranches())
+        .on_click(() => this.toggleBranches())
         .child(svg("mods/workspace-chrome/branch.svg").size(13))
         .child(g.branch)
         .when(g.ahead > 0, el => el.child(div().text_color(t.ansi2).child(`↑${g.ahead}`)))
         .when(g.behind > 0, el => el.child(div().text_color(t.ansi1).child(`↓${g.behind}`)))
         .when(g.changed > 0, el => el.child(div().text_color(t.dim).child(`±${g.changed}`)))))
+      .child(h_flex().id("snippet-chip").h_full().px(6).gap(6).items_center().rounded(5).cursor_pointer()
+        .text_color(t.muted).hover((s) => s.bg(t.hover))
+        // 목록 팝업은 snippet mod가 연다. 팝업 위치와 보낼 터미널은 누른 순간의 값으로 넘긴다.
+        .on_mouse_down("left", (e) => {
+          setShared("snippet.anchor", { x: e.position.x, top: e.position.y - (e.local_position?.y ?? 0), terminal: focused()?.terminal ?? null });
+        })
+        .on_click(() => run("snippet.toggle"))
+        .child(svg("mods/snippet/snippet.svg").size(13))
+        .child("Snippet"))
       .when(Boolean(this.input), el => el.child(div().text_color(t.foreground).child(this.input)));
   }
 }
