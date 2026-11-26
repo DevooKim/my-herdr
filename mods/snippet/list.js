@@ -48,7 +48,7 @@ export class ListPopup {
   }
 
   openSettings() {
-    openOverlay({ mod: "snippet", kind: "dialog", width: SETTINGS_WIDTH, height: SETTINGS_HEIGHT, props: { view: "settings" } });
+    openOverlay({ mod: "snippet", kind: "dialog", frame: "none", width: SETTINGS_WIDTH, height: SETTINGS_HEIGHT, props: { view: "settings" } });
     this.close();
   }
 
@@ -84,7 +84,7 @@ export class ListPopup {
       ? v_flex().id("snippet-list").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.scroll).children(list.map(row))
       : v_flex().flex_1().px(10).justify_center().text_color(t.dim).child("스니펫이 없습니다. 설정에서 추가하세요.");
 
-    return v_flex().id("snippet-popup").track_focus(this.handle).w_full().h(this.height).p(PAD).gap(4).rounded(8).bg(t.popover).text_size(12.5)
+    return v_flex().id("snippet-popup").track_focus(this.handle).w_full().h(this.height).p(PAD).gap(4).rounded(8).border_1().border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.5)
       .on_key_down((e, cx) => {
         if (e.key === "escape") return this.close();
         if (e.key === "down") this.move(1, list.length);

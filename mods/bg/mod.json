@@ -1,1 +1,1 @@
-{"place": "none", "title": "Background", "overlay": {"kind": "popup", "at": "top", "offset": 40, "width": 560, "height": 0.6}, "palette": [{"title": "백그라운드 하위 터미널", "command": "mod.open", "args": {"name": "bg"}, "words": "background sub agent peek keep"}]}
+{"place": "none", "title": "Background", "overlay": {"kind": "popup", "at": "top", "offset": 40, "width": 560, "height": 0.6, "frame": "none"}, "palette": [{"title": "백그라운드 하위 터미널", "command": "mod.open", "args": {"name": "bg"}, "words": "background sub agent peek keep"}]}

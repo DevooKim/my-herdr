@@ -1,20 +1,57 @@
-// 에이전트·스페이스·탭을 한 팝업에서 찾아 이동하는 팔레트.
+// 스페이스별로 탭을 묶어 보여 주고 골라 이동하는 팝업.
+// 스페이스와 탭은 사이드바 목록과 같은 순서로 놓고, 검색해도 순서를 바꾸지 않고 거르기만 한다.
 // 검색은 순서대로 글자를 맞추는 퍼지 매칭이고, 한글 초성(ㅇㄷ → 인덱스 DB)도 맞는다.
 // 공백으로 나눈 단어는 순서와 관계없이 모두 맞아야 한다.
 
-import { View, div, svg } from "gpui-kit";
+import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, spaces, focused, run, theme, props, closeOverlay, shared, setShared } from "herdr";
+import { agents, spaces, panes, terminals, focused, run, theme, props, closeOverlay, shared, setShared } from "herdr";
 
-const SCOPES = ["all", "agents", "spaces", "tabs"];
-const LABEL = { all: "All", agents: "Agents", spaces: "Spaces", tabs: "Tabs" };
-const SCOPE_KEY = "cast.scope";
-const ROW_H = 32;
-const HEAD_H = 26;
-const SHOWN = 12;
-const LIST_H = SHOWN * ROW_H;
-const URGENCY = { blocked: 0, done: 1, working: 2, idle: 3 };
-const WORDS = { blocked: "needs you", done: "finished", working: "working", idle: "idle" };
+const H = { head: 34, tab: 32, pane: 30 };
+const LIST_H = 384;
+const PAGE = 10;
+const WORDS = { blocked: "needs you", done: "finished" };
+
+// space-agents와 같은 색 규칙: shared "space.colors"에 스페이스 id별로 테마 색 이름이나 #rrggbb를 둔다.
+// 색이 없는 스페이스는 가장 적게 쓰인 색을 한 번 받는다. 모든 mod가 같은 순서로 정해 서로 어긋나지 않는다.
+const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
+const PALETTE = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
+
+function spaceColors(all) {
+  const ids = new Set(all.map((p) => p.id));
+  const kept = Object.fromEntries(Object.entries(shared("space.colors") ?? {}).filter(([id]) => ids.has(id)));
+  let changed = Object.keys(kept).length !== Object.keys(shared("space.colors") ?? {}).length;
+  for (const p of all) {
+    if (kept[p.id] || p.name === "~") continue;
+    const uses = (c) => Object.values(kept).filter((v) => v === c).length;
+    kept[p.id] = PALETTE.reduce((best, c) => (uses(c) < uses(best) ? c : best));
+    changed = true;
+  }
+  if (changed) setShared("space.colors", kept);
+  return kept;
+}
+
+function fillOf(t, colors, w) {
+  if (w.name === "~") return t.dim;
+  const c = colors[w.id] ?? PALETTE[0];
+  return c.startsWith("#") ? c : (MARK[c] ?? t[c]);
+}
+
+// 다른 곳에 있는 idle 탭 이름은 글자색을 조금 흐리게 한다. 테마 글자색이 hex가 아니면 muted로 대신한다.
+const idleText = (t) => (/^#[0-9a-f]{6}$/i.test(t.foreground ?? "") ? `${t.foreground}B3` : t.muted);
+
+// 에이전트가 없는 탭도 이름 열이 맞도록 같은 크기의 빈 칸을 둔다.
+function agentIcon(t, program) {
+  if (!program?.icon) return div().size(14).flex_none();
+  return program.tint ? svg(program.icon).size(14).flex_none().text_color(t.muted) : image(program.icon).w(14).h(14).flex_none();
+}
+
+// 이름 없는 탭과 패널에 붙일 이름: 패널에 준 이름, 에이전트 패널 이름, 터미널 제목, 프로그램 이름 순.
+// 제목 앞에 프로그램이 붙이는 상태 기호(✳ ⠂ 등)는 뗀다.
+function paneLabel(p, a) {
+  const title = (p.title ?? "").replace(/^[^\p{L}\p{N}~/.]+/u, "").trim();
+  return p.name || a?.pane_name || title || p.program?.name || p.mod || "terminal";
+}
 
 const CHOSUNG = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
 
@@ -48,100 +85,45 @@ function fuzzyWord(word, text) {
   return { score, hits };
 }
 
-// 모든 단어가 맞아야 한다. 제목에서 맞으면 강조할 위치를 돌려주고, 나머지 글(words)에서만 맞으면 점수를 조금 깎는다.
-function match(words, row) {
+// 모든 단어가 title이나 rest 중 한 곳에서 맞아야 한다. 강조 위치는 title에서 맞은 글자만 돌려준다.
+function match(words, title, rest) {
   if (!words.length) return { score: 0, hits: [] };
   let score = 0;
   const hits = new Set();
   for (const w of words) {
-    const inTitle = fuzzyWord(w, row.title);
+    const inTitle = fuzzyWord(w, title);
     if (inTitle) {
       score += inTitle.score;
       inTitle.hits.forEach((i) => hits.add(i));
       continue;
     }
-    const inRest = fuzzyWord(w, row.words);
+    const inRest = fuzzyWord(w, rest);
     if (!inRest) return null;
     score += inRest.score - 4;
   }
-  return { score: score - row.title.length * 0.02, hits: [...hits] };
+  return { score, hits: [...hits] };
 }
 
-function ago(ms) {
-  if (!ms) return null;
-  const s = Math.max(0, (Date.now() - ms) / 1000);
-  if (s < 60) return "now";
-  if (s < 3600) return `${Math.floor(s / 60)}m`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h`;
-  return `${Math.floor(s / 86400)}d`;
-}
-
-function agentRows() {
-  const here = focused()?.terminal;
-  return agents()
-    .slice()
-    .sort((a, b) => (URGENCY[a.status] ?? 9) - (URGENCY[b.status] ?? 9) || b.seq - a.seq)
-    .map((a) => {
-      const title = a.pane_name || a.program?.name || a.title || a.address;
-      return {
-        kind: "agent",
-        id: a.address,
-        title,
-        sub: `${a.space_name} › ${a.tab_name}`,
-        status: a.status,
-        here: a.address === here,
-        words: [a.program?.name, a.app, a.title, a.space_name, a.tab_name].filter(Boolean).join(" "),
-      };
-    });
-}
-
-function spaceRows(all) {
-  return all.map((s) => ({
-    kind: "space",
-    id: s.id,
-    title: s.name,
-    sub: [s.branch, s.machine].filter(Boolean).join(" · "),
-    detail: `${s.tabs.length} tabs`,
-    status: s.status,
-    here: s.active,
-    words: [s.branch, s.machine, s.folder].filter(Boolean).join(" "),
-  }));
-}
-
-function tabRows(all) {
-  const tab = focused()?.tab;
-  return all.flatMap((s) =>
-    s.tabs.map((c) => ({
-      kind: "tab",
-      id: c.id,
-      title: c.name,
-      sub: s.name,
-      detail: c.panes > 1 ? `${c.panes} panes` : null,
-      status: c.status,
-      since: c.changed_at,
-      settled: c.settled,
-      here: s.active && c.id === tab,
-      words: s.name,
-    })),
-  );
-}
+const pickable = (r) => r.kind !== "head" || r.pick;
 
 export default class Cast extends View {
   init(_props, cx) {
     if (!props()?.overlay) return;
     this.text = "";
-    this.at = 0;
+    this.at = null;
     this.scroll = 0;
-    this.scope = SCOPES.includes(shared(SCOPE_KEY)) ? shared(SCOPE_KEY) : "all";
     this.handle = cx.focus_handle();
-    this.input = InputState.new({ placeholder: "Search agents, spaces and tabs" });
+    this.input = InputState.new({ placeholder: "Go to a space, tab or agent…" });
     this.input.on("change", (_e, cx) => {
       this.text = this.input.value();
       this.at = 0;
       this.scroll = 0;
       cx.notify();
     });
-    this.input.on("submit", () => this.go(this.rows[this.at]));
+    this.input.on("submit", (_e, cx) => {
+      this.go(this.rows[this.at]);
+      cx.notify();
+    });
     this.input.focus();
     // 팝업이 뜬 직후에는 포커스가 아직 아래 터미널에 있을 수 있어 한 번 더 잡는다.
     cx.timer.after(600, () => this.input.focus());
@@ -153,138 +135,183 @@ export default class Cast extends View {
   }
 
   go(r) {
-    if (!r || r.kind === "head") return;
+    if (!r) return;
     this.dismiss();
-    if (r.kind === "agent") run("agent.focus", { terminal: r.id });
-    else if (r.kind === "space") run("space.select", { id: r.id });
-    else if (r.kind === "tab") run("tab.select", { id: r.id });
+    if (r.kind === "head") run("space.select", { id: r.w.id });
+    else if (r.kind === "tab") run("tab.select", { id: r.ctx.id });
+    else if (r.kind === "pane") {
+      run("tab.select", { id: r.ctx.id });
+      run("pane.focus", { pane: r.p.pane });
+    }
   }
 
-  setScope(scope) {
-    this.scope = scope;
-    setShared(SCOPE_KEY, scope);
-    this.at = 0;
-    this.scroll = 0;
-  }
-
-  // 범위에 맞는 섹션을 만들고, 검색어가 있으면 섹션마다 점수순으로 거른다. All에서만 섹션 제목을 붙인다.
-  build() {
+  // 스페이스마다 머리 줄과 탭 줄을 만든다. 스페이스 이름이 검색어에 맞으면 탭을 모두 보이고,
+  // 아니면 맞는 탭만 보인다.
+  build(t) {
     const words = this.text.toLowerCase().split(/\s+/).filter(Boolean);
     const all = spaces();
-    const sections = [
-      ["agents", "Agents", agentRows],
-      ["spaces", "Spaces", () => spaceRows(all)],
-      ["tabs", "Tabs", () => tabRows(all)],
-    ].filter(([key]) => this.scope === "all" || this.scope === key);
-    const rows = [];
-    for (const [key, title, make] of sections) {
-      let items = make()
-        .map((r) => {
-          const m = match(words, r);
-          return m && { ...r, score: m.score, hits: m.hits };
-        })
-        .filter(Boolean);
-      if (words.length) items.sort((a, b) => b.score - a.score);
-      if (!items.length) continue;
-      if (this.scope === "all") rows.push({ kind: "head", title, count: items.length });
-      rows.push(...items);
+    const colors = spaceColors(all);
+    const ags = agents();
+    const agentOf = new Map(ags.map((a) => [a.pane, a]));
+    const panesOf = new Map();
+    for (const p of panes()) {
+      if (!panesOf.has(p.tab)) panesOf.set(p.tab, []);
+      panesOf.get(p.tab).push(p);
     }
-    return rows;
+    const live = terminals().filter((x) => x.state === "live");
+    const f = focused();
+    const here = f?.tab;
+    const teamOf = (addrs) => {
+      let n = 0;
+      const walk = (a) => live.filter((x) => x.parent === a).forEach((k) => (n++, walk(k.address)));
+      addrs.forEach(walk);
+      return n;
+    };
+
+    const out = [];
+    // 사이드바는 이 컴퓨터의 스페이스를 먼저, 그다음 원격 머신을 이름순으로 묶어 보인다. 같은 순서를 따른다.
+    const machinesInOrder = [null, ...[...new Set(all.map((w) => w.machine).filter(Boolean))].sort()];
+    const ordered = machinesInOrder.flatMap((m) => all.filter((w) => (w.machine ?? null) === m));
+    for (const w of ordered) {
+      const spaceRest = [w.branch, w.machine, w.folder].filter(Boolean).join(" ");
+      const sm = match(words, w.name, spaceRest);
+      const tabs = [];
+      for (const ctx of w.tabs) {
+        const mine = ags.filter((a) => a.tab === ctx.id);
+        const ps = (panesOf.get(ctx.id) ?? []).map((p) => {
+          const a = agentOf.get(p.pane);
+          return { kind: "pane", w, ctx, p, a, label: paneLabel(p, a), team: p.terminal ? teamOf([p.terminal]) : 0, here: w.active && ctx.id === here && p.pane === f?.pane };
+        });
+        const one = ps.length === 1 ? ps[0] : null;
+        const label = ctx.named ? ctx.name : one ? one.label : `Tab ${ctx.index}`;
+        const progs = mine.map((a) => a.program?.name).filter(Boolean);
+        const rest = [w.name, ...progs, ...ps.map((x) => `${x.label} ${x.p.program?.name ?? ""}`)].join(" ");
+        const m = sm && words.length ? { score: 0, hits: [] } : match(words, label, rest);
+        if (!m) continue;
+        tabs.push({ kind: "tab", w, ctx, label, mine, one, team: teamOf(mine.map((a) => a.address)), here: w.active && ctx.id === here, score: m.score, hits: m.hits, ps: one ? [] : ps });
+      }
+      if (!sm && !tabs.length) continue;
+      out.push({ kind: "head", pick: true, w, fill: fillOf(t, colors, w), hits: sm?.hits ?? [] }, ...tabs.flatMap((x) => [x, ...x.ps]));
+    }
+    return out;
   }
 
   move(step) {
     const rows = this.rows;
+    const n = rows.length;
+    if (!n) return;
     let i = this.at;
-    for (let n = 0; n < Math.abs(step); n++) {
-      let j = i + Math.sign(step);
-      while (rows[j]?.kind === "head") j += Math.sign(step);
-      if (!rows[j]) break;
+    for (let k = 0; k < Math.abs(step); k++) {
+      let j = i;
+      do j = (j + Math.sign(step) + n) % n;
+      while (!pickable(rows[j]) && j !== i);
+      // 한 줄씩 움직일 때만 끝에서 처음으로 돈다. 쪽 단위 이동은 끝에서 멈춘다.
+      if (Math.abs(step) > 1 && (step > 0 ? j < i : j > i)) break;
       i = j;
     }
     this.at = i;
   }
 
-  edge(last) {
-    const rows = this.rows;
-    const picks = rows.map((r, i) => (r.kind === "head" ? -1 : i)).filter((i) => i >= 0);
-    if (picks.length) this.at = last ? picks[picks.length - 1] : picks[0];
-  }
-
   glyph(t, status) {
     if (status === "working") return svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900);
     if (status === "blocked" || status === "done") return div().w(12).flex_none().flex().items_center().justify_center().child(div().size(7).rounded(4).bg(t[status]));
-    if (status === "idle") return div().w(12).flex_none().text_size(10).text_color(t.dim).child("○");
+    if (status === "idle") return div().w(12).flex_none().text_size(10).text_color(t.muted).child("○");
     return div().w(12).flex_none();
   }
 
-  title(t, text, hits, here) {
-    const lit = new Set(hits);
-    const el = div().flex_none().max_w(280).truncate().text_color(t.foreground).when(here, (e) => e.font_semibold());
-    if (!lit.size) return el.child(text);
+  lit(t, text, hits, el) {
+    const on = new Set(hits);
+    if (!on.size) return el.child(text);
     const parts = [];
     let buf = "";
-    let on = false;
+    let cur = false;
     text.split("").forEach((ch, i) => {
-      const hit = lit.has(i);
-      if (hit !== on && buf) {
-        parts.push(on ? div().text_color(t.accent).child(buf) : div().child(buf));
+      const hit = on.has(i);
+      if (hit !== cur && buf) {
+        parts.push(cur ? div().text_color(t.accent).child(buf) : div().child(buf));
         buf = "";
       }
-      on = hit;
+      cur = hit;
       buf += ch;
     });
-    if (buf) parts.push(on ? div().text_color(t.accent).child(buf) : div().child(buf));
-    return h_flex().flex_none().max_w(280).overflow_hidden().text_color(t.foreground).when(here, (e) => e.font_semibold()).children(parts);
+    if (buf) parts.push(cur ? div().text_color(t.accent).child(buf) : div().child(buf));
+    return el.flex().children(parts);
   }
 
   row(t, r, i) {
+    const on = i === this.at;
+    const base = (id) =>
+      h_flex().id(id).mx(4).px(10).gap(10).items_center().rounded(7).cursor_pointer()
+        .when(on, (el) => el.bg(t.selected ?? t.hover))
+        .hover((s) => s.bg(t.hover))
+        .on_click((_e, cx) => {
+          this.go(r);
+          cx.notify();
+        });
+
     if (r.kind === "head") {
-      return h_flex().px(14).pb(4).gap(6).items_end().text_size(11).font_semibold().text_color(t.dim)
-        .child(r.title)
-        .child(div().font_normal().child(String(r.count)));
+      const w = r.w;
+      const badge = h_flex().size(18).flex_none().rounded(5).bg(r.fill).items_center().justify_center()
+        .text_size(10.5).font_bold().text_color("#ffffff").child([...w.name][0]?.toUpperCase() ?? "?");
+      const sub = [w.branch, w.machine].filter(Boolean).join(" · ");
+      return base(`cast-space-${w.id}`).pt(6).text_size(12.5)
+        .child(badge)
+        .child(this.lit(t, w.name, r.hits, div().flex_none().max_w(300).truncate().font_semibold().text_color(t.foreground)))
+        .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.muted).child(sub))
+        .when(Boolean(WORDS[w.status]), (el) => el.child(div().flex_none().text_size(11).text_color(t[w.status]).child(WORDS[w.status])))
+        .child(div().flex_none().text_size(11).text_color(t.muted).child(`${w.tabs.length} tabs`));
     }
-    const kind = r.kind === "agent" ? (r.status ? WORDS[r.status] : null) : r.status === "blocked" || r.status === "done" ? WORDS[r.status] : null;
-    const since = r.kind === "tab" && kind ? ago(r.since) : null;
-    return h_flex()
-      .id(`cast-${i}`)
-      .mx(6)
-      .px(10)
-      .gap(10)
-      .items_center()
-      .rounded(7)
-      .cursor_pointer()
-      .text_size(12.8)
-      .when(i === this.at, (el) => el.bg(t.selected))
-      .hover((s) => s.bg(t.hover))
-      .on_click(() => this.go(r))
-      .child(this.glyph(t, r.status))
-      .child(this.title(t, r.title, r.hits ?? [], r.here))
-      .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(r.sub ?? ""))
-      .when(r.here, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child("here")))
-      .when(Boolean(r.settled), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child("settled")))
-      .when(Boolean(kind), (el) => el.child(div().flex_none().text_size(11).text_color(t[r.status] ?? t.dim).child(since ? `${kind} · ${since}` : kind)))
-      .when(Boolean(r.detail), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(r.detail)));
+
+    if (r.kind === "pane") {
+      const st = r.p.status;
+      return base(`cast-pane-${r.p.pane}`).pl(62).text_size(12.5)
+        .child(this.glyph(t, st))
+        .child(agentIcon(t, r.p.program))
+        .child(div().flex_1().min_w(0).truncate()
+          .text_color(st === "idle" && !r.here ? idleText(t) : t.foreground)
+          .when(r.here, (d) => d.font_semibold())
+          .child(r.label))
+        .when(Boolean(WORDS[st]), (el) => el.child(div().flex_none().text_size(11).text_color(t[st]).child(WORDS[st])))
+        .child(div().flex_none().text_size(11).text_color(t.muted).child((r.p.program?.name ?? r.p.mod ?? "") + (r.team ? `  +${r.team}` : "")));
+    }
+
+    const st = r.ctx.status;
+    const icon = r.one ? r.one.p.program : r.mine[0]?.program;
+    const right = r.one
+      ? (r.one.p.program?.name ?? r.one.p.mod ?? "") + (r.team ? `  +${r.team}` : "")
+      : `${r.ctx.panes} panes`;
+    return base(`cast-tab-${r.ctx.id}`).pl(38).text_size(12.8)
+      .child(this.glyph(t, st))
+      .child(agentIcon(t, icon))
+      .child(this.lit(t, r.label, r.hits, div().flex_1().min_w(0).truncate()
+        .text_color(st === "idle" && !r.here ? idleText(t) : t.foreground)
+        .when(r.here, (d) => d.font_semibold())))
+      .when(Boolean(WORDS[st]), (el) => el.child(div().flex_none().text_size(11).text_color(t[st]).child(WORDS[st])))
+      .when(Boolean(right), (el) => el.child(div().flex_none().text_size(11).text_color(t.muted).child(right)));
   }
 
-  // 줄마다 높이가 고정이라 위치를 직접 계산하고, 고른 줄과 그 위 섹션 제목이 보일 만큼만 스크롤한다.
+  // 줄마다 높이가 고정이라 위치를 직접 계산하고, 고른 줄이 보일 만큼만 스크롤한다.
+  // 탭 줄을 고르면 그 스페이스 머리 줄도 보이게 한다.
   list(t, rows) {
+    const h = (i) => H[rows[i].kind] ?? 32;
     const tops = [];
     let y = 0;
-    for (const r of rows) {
+    rows.forEach((_r, i) => {
       tops.push(y);
-      y += r.kind === "head" ? HEAD_H : ROW_H;
-    }
+      y += h(i);
+    });
     const fixed = y > LIST_H;
     const maxScroll = Math.max(0, y - LIST_H);
-    const h = (i) => (rows[i].kind === "head" ? HEAD_H : ROW_H);
-    if (rows[this.at]) {
-      const from = this.at > 0 && rows[this.at - 1].kind === "head" ? tops[this.at - 1] : tops[this.at];
-      if (from < this.scroll) this.scroll = from;
-      if (tops[this.at] + ROW_H > this.scroll + LIST_H) this.scroll = tops[this.at] + ROW_H - LIST_H;
+    const sel = rows[this.at];
+    if (sel) {
+      let from = this.at;
+      if (sel.kind === "tab" || sel.kind === "pane") while (from > 0 && rows[from].kind !== "head") from--;
+      if (tops[this.at] + h(this.at) - tops[from] > LIST_H) from = this.at;
+      if (tops[from] < this.scroll) this.scroll = tops[from];
+      if (tops[this.at] + h(this.at) > this.scroll + LIST_H) this.scroll = tops[this.at] + h(this.at) - LIST_H;
     }
     this.scroll = Math.max(0, Math.min(this.scroll, maxScroll));
-    const place = (el, i) =>
-      fixed ? el.absolute().left(0).right(0).top(tops[i] - this.scroll).h(h(i)) : el.flex_none().h(h(i));
+    const place = (el, i) => (fixed ? el.absolute().left(0).right(0).top(tops[i] - this.scroll).h(h(i)) : el.flex_none().h(h(i)));
     const visible = (i) => !fixed || (tops[i] + h(i) > this.scroll && tops[i] < this.scroll + LIST_H);
     const items = rows.map((r, i) => (visible(i) ? place(this.row(t, r, i), i) : null)).filter(Boolean);
     return div()
@@ -293,24 +320,12 @@ export default class Cast extends View {
       .when(fixed, (el) => el.h(LIST_H).overflow_hidden())
       .on_scroll_wheel((e, cx) => {
         this.scroll = Math.max(0, Math.min(this.scroll - e.delta.y, maxScroll));
-        while (this.at < rows.length - 1 && (rows[this.at].kind === "head" || tops[this.at] < this.scroll)) this.at++;
-        while (this.at > 0 && (rows[this.at].kind === "head" || tops[this.at] + ROW_H > this.scroll + LIST_H)) this.at--;
+        // 고른 줄이 휠을 따라가야 다음 그리기에서 스크롤이 되돌아가지 않는다.
+        while (this.at < rows.length - 1 && tops[this.at] < this.scroll) this.at++;
+        while (this.at > 0 && tops[this.at] + h(this.at) > this.scroll + LIST_H) this.at--;
         cx.notify();
       })
       .children(fixed ? items : [v_flex().children(items)]);
-  }
-
-  scopes(t) {
-    return h_flex().gap(6).children(SCOPES.map((s) =>
-      h_flex().id(`cast-scope-${s}`).px(8).py(3).rounded(6).cursor_pointer()
-        .bg(s === this.scope ? t.raised : "#00000000")
-        .hover((st) => st.bg(t.raised))
-        .on_click((_e, cx) => {
-          this.setScope(s);
-          cx.notify();
-        })
-        .child(div().text_size(11.5).text_color(s === this.scope ? t.accent : t.muted).child(LABEL[s])),
-    ));
   }
 
   onKey(e, cx) {
@@ -321,14 +336,9 @@ export default class Cast extends View {
     } else if (k === "ctrl-c") this.dismiss();
     else if (k === "down" || k === "ctrl-n" || k === "ctrl-j") this.move(1);
     else if (k === "up" || k === "ctrl-p" || k === "ctrl-k") this.move(-1);
-    else if (k === "pagedown") this.move(SHOWN);
-    else if (k === "pageup") this.move(-SHOWN);
-    else if (k === "home") this.edge(false);
-    else if (k === "end") this.edge(true);
-    else if (k === "tab" || k === "shift-tab") {
-      const i = SCOPES.indexOf(this.scope);
-      this.setScope(SCOPES[(i + (k === "tab" ? 1 : SCOPES.length - 1)) % SCOPES.length]);
-    } else return;
+    else if (k === "pagedown") this.move(PAGE);
+    else if (k === "pageup") this.move(-PAGE);
+    else return;
     cx.stop_propagation();
     cx.notify();
   }
@@ -336,12 +346,15 @@ export default class Cast extends View {
   render() {
     if (!props()?.overlay) return div();
     const t = theme();
-    const rows = this.build();
+    const rows = this.build(t);
     this.rows = rows;
-    if (rows[this.at]?.kind === "head" || !rows[this.at]) {
-      this.at = Math.min(this.at, Math.max(0, rows.length - 1));
-      if (rows[this.at]?.kind === "head") this.move(1);
+    // 처음 열 때는 지금 있는 탭을 고른다.
+    if (this.at === null) {
+      const pane = rows.findIndex((r) => r.kind === "pane" && r.here);
+      this.at = Math.max(0, pane >= 0 ? pane : rows.findIndex((r) => r.kind === "tab" && r.here));
     }
+    this.at = Math.min(this.at, rows.length - 1);
+    if (rows[this.at] && !pickable(rows[this.at])) this.move(1);
     return v_flex()
       .id("cast")
       .track_focus(this.handle)
@@ -351,18 +364,23 @@ export default class Cast extends View {
       .p(18)
       .gap(10)
       .bg(t.popover)
+      .rounded(14)
+      .border_1()
+      .border_color(t.accent)
+      .shadow_lg()
+      .child(h_flex().items_center()
+        .child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child("Go to…"))
+        .child(div().text_size(11).text_color(t.muted).child("Esc")))
       .child(
         h_flex().h(36).flex_none().px(10).gap(10).items_center().rounded(9).border_1().border_color(t.accent).bg(t.background)
-          .child(svg("mods/workspace-chrome/search.svg").size(15).text_color(t.dim))
-          .child(Input.new(this.input).flex_1().h_full().text_size(12.8).text_color(t.foreground))
-          .child(div().text_size(11).text_color(t.dim).child("Esc")),
+          .child(svg("mods/workspace-chrome/search.svg").size(15).text_color(t.muted))
+          .child(Input.new(this.input).flex_1().h_full().text_size(12.8).text_color(t.foreground)),
       )
-      .child(this.scopes(t))
       .child(rows.length
         ? this.list(t, rows)
-        : div().px(16).py(14).text_size(13).text_color(t.dim).child(this.text ? `Nothing matches "${this.text}".` : "Nothing here."))
-      .child(h_flex().px(4).gap(16).text_size(11).text_color(t.dim)
-        .child(div().flex_1().min_w(0).truncate().child("↵ go   ↑↓ move   ⇥ scope"))
+        : div().px(16).py(14).text_size(13).text_color(t.muted).child(this.text ? `Nothing matches "${this.text}".` : "Nothing here."))
+      .child(h_flex().px(4).gap(16).text_size(11).text_color(t.muted)
+        .child(div().flex_1().min_w(0).truncate().child("↵ go   ↑↓ move"))
         .child(div().flex_none().child("Esc clear · close")));
   }
 }

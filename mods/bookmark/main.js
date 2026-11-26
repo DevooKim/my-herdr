@@ -88,7 +88,7 @@ export default class Bookmarks extends View {
       ...(i >= 0 && i < list.length - 1 ? [["Move down", () => move(key, i + 1)]] : []),
       ["Remove", () => remove(key), true],
     ];
-    return v_flex().size_full().p(5).bg(t.popover).text_size(12.8).text_color(t.foreground).children(
+    return v_flex().size_full().p(5).rounded(8).border_1().border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.8).text_color(t.foreground).children(
       entries.map(([label, action, danger], n) =>
         v_flex()
           .when(Boolean(danger), (el) => el.child(div().mx(7).my(4).h(1).bg(t.border)))
@@ -255,7 +255,7 @@ export default class Bookmarks extends View {
       })
       .on_mouse_down("right", (_e, cx) => {
         cx.stop_propagation();
-        openOverlay({ mod: "bookmark", kind: "popup", width: 190, height: 190, props: { menu: key } });
+        openOverlay({ mod: "bookmark", kind: "popup", frame: "none", width: 190, height: 190, props: { menu: key } });
       })
       .child(this.tile(t))
       .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(titleOf(b)));

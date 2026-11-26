@@ -29,7 +29,7 @@ export default class Snippet extends View {
         const c = await nextCommand();
         if (c === "toggle") this.toggleList();
         else if (c === "open") this.openList(null);
-        else if (c === "settings") openOverlay({ mod: "snippet", kind: "dialog", width: SETTINGS_WIDTH, height: SETTINGS_HEIGHT, props: { view: "settings" } });
+        else if (c === "settings") openOverlay({ mod: "snippet", kind: "dialog", frame: "none", width: SETTINGS_WIDTH, height: SETTINGS_HEIGHT, props: { view: "settings" } });
       }
     });
   }
@@ -64,6 +64,7 @@ export default class Snippet extends View {
     openOverlay({
       mod: "snippet",
       kind: p ? "popup" : "dialog",
+      frame: "none",
       width: WIDTH,
       height,
       ...(p ? { at: { x: Math.max(8, p.x - 12), y: Math.max(8, p.top - POPUP_GAP - height * z) } } : {}),

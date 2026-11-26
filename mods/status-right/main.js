@@ -7,7 +7,7 @@
 
 import { View, div } from "gpui-kit";
 import { h_flex, HoverCard } from "gpui-base";
-import { theme, props, shared, setShared, openOverlay, checking, settings, layout, run, window } from "herdr";
+import { theme, props, shared, setShared, openOverlay, closeOverlay, checking, settings, layout, run, window } from "herdr";
 import { readAll } from "./sources.js";
 import { panel, heightOf, ahead, level, logo, WIDTH } from "./panel.js";
 import { jkState, refreshJk, running, jkChipBody, jkHover, jkPanel } from "./jk.js";
@@ -22,6 +22,11 @@ const AT_KEY = "agent-usage.at";
 const CHIP_KEY = "agent-usage.chip";
 const CHIP_DEFAULT = { claude: true, codex: true };
 const POPUP_GAP = 6; // 팝업과 푸터 위쪽 경계 사이 간격
+const REOPEN_GUARD_MS = 400;
+
+// 푸터 copy와 팝업 copy는 이 모듈을 함께 쓴다. 사용량 칩을 다시 눌렀을 때 팝업을 닫는 데 쓴다.
+// 칩 밖을 누른 것으로 보고 Herdr가 팝업을 먼저 닫을 수 있어, 닫힌 시각도 남겨 같은 누름으로 다시 열리지 않게 한다.
+const usageState = { open: null, closedAt: 0 };
 
 const inChip = (id) => ({ ...CHIP_DEFAULT, ...(shared(CHIP_KEY) ?? {}) })[id] === true;
 const pct = (r) => (r.used === null ? "–" : `${r.used}%`);
@@ -46,6 +51,7 @@ export default class StatusRight extends View {
     this.loading = false;
     this.jkReading = false;
     this.jkNextAt = 0;
+    if (view === "usage") usageState.open = props()?.overlay ?? null;
     if (checking()) return;
     // 진행 중인 빌드의 경과 시간과 진행 막대는 매초 갱신한다.
     cx.timer.every(1_000, (cx) => { if (shown() && jkState().pipelines?.some(running)) cx.notify(); });
@@ -100,6 +106,18 @@ export default class StatusRight extends View {
     });
   }
 
+  close() {
+    if (this.view !== "usage") return;
+    if (usageState.open === props()?.overlay) usageState.open = null;
+    usageState.closedAt = Date.now();
+  }
+
+  toggleUsage() {
+    if (this.wasOpen) return closeOverlay(this.wasOpen);
+    if (Date.now() - usageState.closedAt < REOPEN_GUARD_MS) return;
+    this.openUsage();
+  }
+
   // popup은 포인터에서 아래로 열리고 크기는 zoom만큼 커진다. 그래서 푸터 위쪽 경계 바로 위에 오도록 직접 위치를 준다.
   // 클릭 이벤트에는 위치가 없어 mouse down에서 받아 둔 위치를 쓴다.
   openUsage() {
@@ -109,6 +127,7 @@ export default class StatusRight extends View {
     openOverlay({
       mod: "status-right",
       kind: "popup",
+      frame: "none",
       width: WIDTH,
       height,
       ...(p ? { at: { x: Math.max(8, p.x - WIDTH * z + 40), y: Math.max(8, p.top - POPUP_GAP - height * z) } } : {}),
@@ -154,9 +173,10 @@ export default class StatusRight extends View {
       .content(div().pb(POPUP_GAP).child(jkHover(t)));
     const usage = chipBox("usage-chip")
       .on_mouse_down("left", (e) => {
+        this.wasOpen = usageState.open;
         this.pressed = { x: e.position.x, top: e.position.y - (e.local_position?.y ?? 0) };
       })
-      .on_click(() => this.openUsage())
+      .on_click(() => this.toggleUsage())
       .children(shown.map((p) => this.usageChip(t, p)))
       .when(!shown.length, (el) => el.child(div().text_color(t.dim).child(this.loading && !this.providers.length ? "사용량 읽는 중…" : "사용량")));
     return h_flex().size_full().px(8).gap(4).items_center().justify_end()

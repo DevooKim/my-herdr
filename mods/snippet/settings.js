@@ -192,7 +192,7 @@ export class SettingsDialog {
           .on_click((_e, cx) => { this.add(); cx.notify(); })
           .child("+ 새 스니펫")));
 
-    return v_flex().id("snippet-settings").w_full().h(SETTINGS_HEIGHT).rounded(8).overflow_hidden().bg(t.popover).text_size(12.5)
+    return v_flex().id("snippet-settings").w_full().h(SETTINGS_HEIGHT).rounded(12).border_1().border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.5)
       .child(header)
       .child(h_flex().flex_1().min_h(0).child(left).child(right));
   }

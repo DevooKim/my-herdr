@@ -1,1 +1,1 @@
-{"place": "none", "title": "Key actions", "overlay": {"kind": "dialog", "width": 760, "height": 560}, "palette": [{"title": "단축키 동작 관리", "command": "mod.open", "args": {"name": "kb"}, "words": "key actions shortcut 단축키"}]}
+{"place": "none", "title": "Key actions", "overlay": {"kind": "dialog", "width": 760, "height": 560, "frame": "none"}, "palette": [{"title": "단축키 동작 관리", "command": "mod.open", "args": {"name": "kb"}, "words": "key actions shortcut 단축키"}]}

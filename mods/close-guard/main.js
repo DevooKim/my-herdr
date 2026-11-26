@@ -9,7 +9,7 @@ import { run, props, closeOverlay, openOverlay, theme, focused, panes, spaces, t
 
 
 
-export const DIALOG = { kind: "dialog", width: 440, height: 190 };
+export const DIALOG = { kind: "dialog", frame: "none", width: 440, height: 190 };
 
 function open(kind, id) {
   openOverlay({ mod: "close-guard", ...DIALOG, props: { kind, id } });
@@ -109,7 +109,11 @@ export default class CloseGuard extends View {
       .min_h(0)
       .p(18)
       .gap(12)
-      .rounded(8)
+      .rounded(12)
+      .border_1()
+      .border_color(t.accent)
+      .shadow_lg()
+      .overflow_hidden()
       .bg(t.popover)
       .text_size(13)
       .child(div().text_size(15).font_semibold().text_color(t.foreground).child(title))

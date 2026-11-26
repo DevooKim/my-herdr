@@ -382,5 +382,6 @@
   ],
   "window_blur": true,
   "terminal_opacity": 0,
-  "theme": "my1"
+  "theme": "my1",
+  "toast": "my-toast"
 }

@@ -143,7 +143,9 @@ export default class Spaces extends View {
       if (!this.reconnecting || typeof this.reconnecting !== "object" || Array.isArray(this.reconnecting)) this.reconnecting = {};
       for (const state of Object.values(this.reconnecting)) state.busy = false;
     } catch { this.reconnecting = {}; }
-    try { this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]")); } catch { this.folded = new Set(); }
+    // 목록에 보여 줄 머신. null은 이 컴퓨터다.
+    try { this.selected = JSON.parse(localStorage.getItem("machines.selected") ?? "null"); } catch { this.selected = null; }
+    this.lastActive = spaces().find((s) => s.active)?.id;
     this.refreshMachines(cx);
     // program.agent turns true only once an agent reports its status; the agent menu's
     // programs (pi, codex, ...) count as agents from the start.
@@ -203,7 +205,7 @@ export default class Spaces extends View {
     if (window().active) {
       for (const k of keys) {
         const asks = this.git[k] || this.unsure.has(k);
-        if (asks && !this.folded.has(JSON.parse(k)[0]) && now - (this.checked[k] ?? 0) > FALLBACK) due.add(k);
+        if (asks && JSON.parse(k)[0] === this.selectedMachine() && now - (this.checked[k] ?? 0) > FALLBACK) due.add(k);
       }
     }
     return due;
@@ -256,8 +258,6 @@ export default class Spaces extends View {
         if (machine.session) args.push("--session", machine.session);
         if (machine.temporary) args.push("--temp");
         await ask(args);
-        this.folded.delete(name);
-        localStorage.setItem("machines.folded", JSON.stringify([...this.folded]));
         delete this.reconnecting[name];
       } catch (e) {
         state.error = String(e.message ?? e);
@@ -399,88 +399,119 @@ export default class Spaces extends View {
     return out.filter(r => this.shown.has(r.w.id));
   }
 
-  // The rows, under a header per machine once one isn't this computer.
+  // 이 컴퓨터(null)와 알려진 원격 머신들. 스페이스가 남아 있거나 다시 연결하는 중인 머신도 넣는다.
+  machineNames() {
+    const remote = new Set([...spaces().map((s) => s.machine).filter(Boolean), ...this.machines.map((m) => m.name), ...Object.keys(this.reconnecting)]);
+    return [null, ...[...remote].sort()];
+  }
+
+  // 고른 머신이 사라지면 이 컴퓨터로 돌아간다.
+  selectedMachine() {
+    return this.machineNames().includes(this.selected) ? this.selected : null;
+  }
+
+  select(m) {
+    this.selected = m;
+    localStorage.setItem("machines.selected", JSON.stringify(m));
+  }
+
+  machineInfo(m) {
+    const repair = this.reconnecting[m];
+    const machine = this.machines.find((k) => k.name === m) ?? repair?.machine;
+    return {
+      repair,
+      machine,
+      connected: !m || machine?.state === "connected",
+      rebuilt: this.rebuilt(machine) || !!repair,
+      login: machine?.state === "needs_login" ? `hc machine login ${m}` : null,
+    };
+  }
+
+  // 타이틀과 스페이스 목록 사이의 머신 선택 줄과, 고른 머신에 손볼 것이 있으면 그 안내.
+  picker(t, collapsed) {
+    const names = this.machineNames();
+    const sel = this.selectedMachine();
+    const chip = (m) => {
+      const { machine, connected, login } = this.machineInfo(m);
+      const on = m === sel;
+      const icon = svg(`mods/workspace-chrome/${m ? "server" : "monitor"}.svg`).size(13).flex_none();
+      const dot = div().size(6).rounded(3).flex_none().bg(connected ? t.ansi2 : t.dim);
+      const state = connected ? "connected" : (machine?.state ?? "asleep").replace(/_/g, " ");
+      return h_flex().id(`machine-${m ?? "local"}`).h(24).flex_none().gap(6).items_center().rounded(6).text_size(11.5)
+        .cursor_pointer()
+        .text_color(on ? t.foreground : t.muted)
+        .when(on, (el) => el.bg(`${t.accent.slice(0, 7)}1a`))
+        .when(!on, (el) => el.hover((s) => s.bg(t.hover).text_color(t.foreground)))
+        .on_click((_e, cx) => {
+          if (collapsed && login && on) { run("app.settings", { section: "machines" }); return; }
+          this.select(m);
+          cx.notify();
+        })
+        .when(collapsed, (el) => el.w(RAIL_CELL).justify_center()
+          .tooltip(login ? `${m} needs a login: run ${login}` : m ? `${m} · ${state}` : "This computer")
+          .child(div().relative().flex_none().child(icon)
+            .when(Boolean(m), (el) => el.child(dot.absolute().right(-3).bottom(-2).border_1().border_color(t.chrome)))))
+        .when(!collapsed, (el) => el.px(8).max_w(180).child(icon).child(div().min_w(0).truncate().child(m ?? "This computer"))
+          .when(Boolean(m), (el) => el.child(dot)));
+    };
+    const list = collapsed
+      ? v_flex().flex_none().items_center().gap(2).py(4).children(names.map(chip))
+      : h_flex().flex_none().flex_wrap().gap(4).px(8).py(6).children(names.map(chip));
+    if (collapsed || !sel) return v_flex().flex_none().border_b(1).border_color(t.border).child(list);
+
+    const { repair, machine, connected, rebuilt, login } = this.machineInfo(sel);
+    const notes = [];
+    if (machine?.keeps_running_after_logout === false) notes.push(h_flex().id(`machine-logout-${sel}`).gap(5).items_center()
+      .text_color(t.blocked).cursor_pointer().tooltip("Agents stop when you disconnect. Click for the fix.")
+      .on_click(() => openOverlay({ mod: "machine-add", kind: "dialog", width: 560 }))
+      .child("⚠").child("Agents stop when you disconnect"));
+    if (!connected && !rebuilt && !login) notes.push(div().text_color(t.dim).child((machine?.state ?? "asleep").replace(/_/g, " ")));
+    if (rebuilt) notes.push(h_flex().gap(5).items_center()
+      .child(div().flex_1().min_w(0).truncate().text_color(repair?.error ? t.blocked : t.dim).child(repair?.error || "This machine was rebuilt or replaced."))
+      .child(div().id(`machine-connect-${sel}`).flex_none().text_color(t.muted).cursor_pointer()
+        .hover((s) => s.text_color(t.foreground))
+        .on_click((_e, cx) => this.reconnect(machine, cx))
+        .child(repair?.busy ? "Connecting…" : "Connect")));
+    if (login) notes.push(v_flex().gap(3)
+      .child(div().text_color(t.blocked).child("needs a login: run"))
+      .child(h_flex().gap(5).items_center()
+        .child(div().flex_1().min_w(0).truncate().tooltip(login).text_color(t.muted).child(login))
+        .child(div().id(`machine-login-copy-${sel}`).flex_none().px(5).py(2).rounded(4)
+          .text_color(t.foreground).bg(t.raised).cursor_pointer().hover((s) => s.bg(t.hover))
+          .on_click((_e, cx) => { cx.write_to_clipboard(login); this.copiedLogin = login; cx.notify(); })
+          .child(this.copiedLogin === login ? "Copied" : "Copy"))));
+    return v_flex().flex_none().border_b(1).border_color(t.border).child(list)
+      .when(notes.length > 0, (el) => el.child(v_flex().px(16).pb(6).gap(4).text_size(11).children(notes)));
+  }
+
+  // 고른 머신의 스페이스만 그린다.
   grouped(t, collapsed) {
     const rows = this.ordered();
     this.rows = rows;
     const draw = (r) => (collapsed ? this.compact(r, t) : this.withTree(r, t));
-    // Where the active space's row lands among the children this returns: the list scrolls by its direct
-    // children, and machine headers, login notes and loading rows count too.
+    // 목록은 직접 자식 단위로 스크롤하므로, 활성 스페이스가 몇 번째 자식인지 기억한다.
     this.activeAt = -1;
-    let before = 0;
-    const remote = [...new Set([...rows.map(r => r.w.machine).filter(Boolean), ...this.machines.map(m => m.name), ...Object.keys(this.reconnecting)])].sort();
-    const loading = m => {
-      const layout = machines().find(k => k.name === m)?.layout;
-      return layout === "loading" || (!layout && this.machines.some(k => k.name === m && k.state === "connected"))
-        || spaces().some(s => (s.machine ?? null) === m && !this.shown.has(s.id));
-    };
-    const loadingRow = m => h_flex().id(`machine-loading-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).items_center().when(collapsed, el => el.justify_center()).text_size(12).text_color(t.dim).child(collapsed ? "…" : "Loading…");
-    if (!remote.length) {
-      if (loading(null) && !rows.length) return [loadingRow(null)];
-      this.activeAt = rows.findIndex(r => r.w.active);
-      return rows.map(draw);
+    const m = this.selectedMachine();
+    const { rebuilt } = this.machineInfo(m);
+    if (rebuilt) return [];
+    const mine = rows.filter((r) => (r.w.machine ?? null) === m);
+    if (mine.length) {
+      this.activeAt = mine.findIndex((r) => r.w.active);
+      return mine.map(draw);
     }
-    const machineNames = [null, ...remote];
-    return machineNames.flatMap((m) => {
-      const mine = rows.filter((r) => (r.w.machine ?? null) === m);
-      const repair = this.reconnecting[m];
-      const machine = this.machines.find(k => k.name === m) ?? repair?.machine;
-      const connected = !m || machine?.state === "connected";
-      const rebuilt = this.rebuilt(machine) || !!repair;
-      const login = machine?.state === "needs_login" ? `hc machine login ${m}` : null;
-      const folded = this.folded.has(m);
-      const icon = svg(`mods/workspace-chrome/${m ? "server" : "monitor"}.svg`).size(13).flex_none();
-      const badge = div().absolute().right(-3).bottom(-2).size(6).rounded(3).border_1().border_color(t.chrome).bg(connected ? t.ansi2 : t.dim);
-      const head = h_flex().id(`machine-${m ?? "local"}`).h(26).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().text_size(11).text_color(t.dim)
-        .when(collapsed, el => el.mt(4).w(RAIL_CELL).justify_center().rounded(6).tooltip(login ? `${m} needs a login: run ${login}. Click for Copy.` : m ? `${m} · ${connected ? "connected" : (machine?.state ?? "asleep").replace(/_/g, " ")}` : "This computer"))
-        .cursor_pointer().hover(s => s.bg(t.hover))
-        .on_click((_e, cx) => {
-          if (collapsed && login) { run("app.settings", { section: "machines" }); return; }
-          folded ? this.folded.delete(m) : this.folded.add(m);
-          localStorage.setItem("machines.folded", JSON.stringify([...this.folded]));
-          cx.notify();
-        })
-        .when(machine?.keeps_running_after_logout === false, el => el.child(div().id(`machine-logout-${m}`)
-          .flex_none().text_color(t.blocked).tooltip("Agents stop when you disconnect. Click for the fix.")
-          .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "machine-add", kind: "dialog", width: 560 }); }).child("⚠")))
-        .when(!collapsed, el => el.child(icon))
-        .when(collapsed, el => el.child(div().relative().flex_none().child(icon).when(Boolean(m), el => el.child(badge))))
-        .when(!collapsed, el => el.child(div().flex_1().truncate().child(m ?? "This computer"))
-          .when(!connected && !rebuilt && !login, el => el.child(div().flex_none().child((machine?.state ?? "asleep").replace(/_/g, " "))))
-          .when(rebuilt, el => el.child(h_flex().flex_none().gap(3).items_center()
-            .child(div().max_w(140).truncate().child(repair?.error || "rebuilt ·"))
-            .child(div().id(`machine-connect-${m}`).text_color(repair?.error ? t.blocked : t.muted)
-              .hover(s => s.text_color(t.foreground))
-              .tooltip(repair?.error || "This machine was rebuilt or replaced. Click to connect to the new one.")
-              .on_click((_e, cx) => { cx.stop_propagation(); this.reconnect(machine, cx); })
-              .child(repair?.busy ? "Connecting…" : "Connect"))))
-          .when(connected, el => el.child(div().id(`machine-add-${m ?? "local"}`).flex_none().px(4).rounded(4).hover(s => s.bg(t.hover).text_color(t.foreground))
-            .on_click((_e, cx) => { cx.stop_propagation(); run("space.new", { machine: m ?? "" }); }).child("+")))
-          .child(div().size(6).rounded(3).flex_none().bg(connected ? t.ansi2 : t.dim))
-          .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none()));
-      const empty = h_flex().id(`machine-new-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().rounded(7)
-        .text_size(12).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
-        .on_click(() => run("space.new", { machine: m ?? "" }))
-        .when(collapsed, el => el.w(RAIL_CELL).rounded(6).justify_center().tooltip(`New space on ${m ?? "this computer"}`)
-          .child(h_flex().size(18).rounded(5).border_1().border_color(t.dim).items_center().justify_center()
-            .child(svg("mods/workspace-chrome/plus.svg").size(10))))
-        .when(!collapsed, el => el.child(svg("mods/workspace-chrome/plus.svg").size(12)).child("New space there"));
-      if (!collapsed && rebuilt) { before += 1; return [head]; }
-      const cell = collapsed ? railCell : (el) => el;
-      const guidance = !collapsed && login ? [v_flex().px(8).pb(6).gap(3).flex_none()
-        .child(div().text_size(11).text_color(t.blocked).child("needs a login: run"))
-        .child(h_flex().gap(5).items_center()
-          .child(div().flex_1().min_w(0).truncate().tooltip(login).text_size(11).text_color(t.muted).child(login))
-          .child(div().id(`machine-login-copy-${m}`).flex_none().px(5).py(2).rounded(4)
-            .text_size(11).text_color(t.foreground).bg(t.raised).cursor_pointer().hover(s => s.bg(t.hover))
-            .on_click((_e, cx) => { cx.stop_propagation(); cx.write_to_clipboard(login); this.copiedLogin = login; cx.notify(); })
-            .child(this.copiedLogin === login ? "Copied" : "Copy")))] : [];
-      const items = [cell(head), ...guidance, ...(folded ? [] : mine.length ? mine.map(draw) : [loading(m) ? loadingRow(m) : cell(empty)])];
-      const first = folded ? -1 : mine.findIndex(r => r.w.active);
-      if (first >= 0) this.activeAt = before + 1 + guidance.length + first;
-      before += items.length;
-      return items;
-    });
+    const layout = machines().find((k) => k.name === m)?.layout;
+    const loading = layout === "loading" || (!layout && this.machines.some((k) => k.name === m && k.state === "connected"))
+      || spaces().some((s) => (s.machine ?? null) === m && !this.shown.has(s.id));
+    if (loading) return [h_flex().id(`machine-loading-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).items_center()
+      .when(collapsed, (el) => el.justify_center()).text_size(12).text_color(t.dim).child(collapsed ? "…" : "Loading…")];
+    const empty = h_flex().id(`machine-new-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().rounded(7)
+      .text_size(12).text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .on_click(() => run("space.new", { machine: m ?? "" }))
+      .when(collapsed, (el) => el.w(RAIL_CELL).rounded(6).justify_center().tooltip(`New space on ${m ?? "this computer"}`)
+        .child(h_flex().size(18).rounded(5).border_1().border_color(t.dim).items_center().justify_center()
+          .child(svg("mods/workspace-chrome/plus.svg").size(10))))
+      .when(!collapsed, (el) => el.mt(8).child(svg("mods/workspace-chrome/plus.svg").size(12)).child("New space"));
+    return [collapsed ? railCell(empty) : empty];
   }
 
   // The branch after the name: "spike \u21912 \u21931". It goes when the name already
@@ -718,6 +749,13 @@ export default class Spaces extends View {
       const agent = Boolean(x.agent) || x.program?.agent || this.agentKeys.has(x.program?.key);
       this.background.get(x.parent).push({ address: x.address, name: x.name, status: x.status ?? null, program: x.program, cwd: x.cwd, plain: !agent, background: true });
     }
+    // 키보드나 다른 mod로 다른 머신의 스페이스로 옮겨 가면 그 머신을 보여 준다.
+    // 활성 스페이스가 바뀔 때만 따라가야 사람이 다른 머신을 골라 둘 수 있다.
+    const activeSpace = sp.find((p) => p.active);
+    if (activeSpace?.id !== this.lastActive) {
+      this.lastActive = activeSpace?.id;
+      if (activeSpace && (activeSpace.machine ?? null) !== this.selectedMachine()) this.select(activeSpace.machine ?? null);
+    }
     const list = this.grouped(t, collapsed);
     // agent.next / agent.prev follow the order shown: spaces top to bottom, agents under each.
     if (!collapsed) setAgentOrder((this.rows ?? []).flatMap((r) => (this.agentsBySpace.get(r.w.id) ?? []).filter((a) => !a.plain).map((a) => a.address)));
@@ -729,11 +767,12 @@ export default class Spaces extends View {
       if (this.activeAt >= 0) this.scroll.scroll_to_item(this.activeAt);
     }
     return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
-      .child(h_flex().h(22).pl(16).pr(10).items_center().justify_between().text_size(11).text_color(t.dim)
+      .child(this.picker(t, collapsed))
+      .child(h_flex().h(22).mt(4).pl(16).pr(10).items_center().justify_between().text_size(11).text_color(t.dim)
         .when(collapsed, el => el.pl(0).pr(0).justify_center())
         .when(!collapsed, el => el.child("Spaces"))
         .child(div().id("space-new").size(20).flex_none().flex().items_center().justify_center().rounded(6).hover(s => s.bg(t.hover).text_color(t.foreground))
-          .on_click(() => run("space.new")).child(svg("mods/workspace-chrome/plus.svg").size(12))))
+          .on_click(() => run("space.new", { machine: this.selectedMachine() ?? "" })).child(svg("mods/workspace-chrome/plus.svg").size(12))))
       .child(v_flex().flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
         // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the active space out.
         .on_size_change((_size, cx) => { if (this.activeAt >= 0) { this.scroll.scroll_to_item(this.activeAt); cx.notify(); } })

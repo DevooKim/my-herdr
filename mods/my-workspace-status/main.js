@@ -94,6 +94,7 @@ export default class WorkspaceStatus extends View {
     openOverlay({
       mod: "my-workspace-status",
       kind: "popup",
+      frame: "none",
       width: WIDTH,
       height: HEIGHT,
       ...(p ? { at: { x: Math.max(8, p.x - 20), y: Math.max(8, p.top - POPUP_GAP - HEIGHT * z) } } : {}),

@@ -113,7 +113,7 @@ export function panel(t, providers, loading, refresh, chip, at) {
     ...(i ? [div().h(1).flex_none().bg(t.border)] : []),
     section(t, p, chip),
   ]);
-  return v_flex().id("usage-panel").w(WIDTH).h(heightOf(providers)).px(PAD).pt(PAD).pb(PAD / 2).bg(t.popover).text_color(t.foreground)
+  return v_flex().id("usage-panel").w(WIDTH).h(heightOf(providers)).px(PAD).pt(PAD).pb(PAD / 2).rounded(8).border_1().border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_color(t.foreground)
     .child(h_flex().h(HEAD).gap(8).items_center().border_b(1).border_color(t.border)
       .child(div().flex_1().text_size(12).font_semibold().text_color(t.muted).child("에이전트 사용량"))
       .when(Boolean(at), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(ago(at))))
