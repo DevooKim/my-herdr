@@ -7,7 +7,7 @@
 
 import { View, div } from "gpui-kit";
 import { h_flex, HoverCard } from "gpui-base";
-import { theme, props, shared, setShared, openOverlay, checking, settings, layout, run } from "herdr";
+import { theme, props, shared, setShared, openOverlay, checking, settings, layout, run, window } from "herdr";
 import { readAll } from "./sources.js";
 import { panel, heightOf, ahead, level, logo, WIDTH } from "./panel.js";
 import { jkState, refreshJk, running, jkChipBody, jkHover, jkPanel } from "./jk.js";
@@ -15,6 +15,8 @@ import { refreshSys, sysChip } from "./sys.js";
 
 const POLL_MS = 60_000;
 const SYS_POLL_MS = 5_000;
+// 창이 최소화되거나 가려져 화면에 없으면 주기 작업을 건너뛴다. 다시 보이면 다음 주기에 이어서 읽는다.
+const shown = () => window()?.visible !== false;
 const KEY = "agent-usage";
 const AT_KEY = "agent-usage.at";
 const CHIP_KEY = "agent-usage.chip";
@@ -46,19 +48,19 @@ export default class StatusRight extends View {
     this.jkNextAt = 0;
     if (checking()) return;
     // 진행 중인 빌드의 경과 시간과 진행 막대는 매초 갱신한다.
-    cx.timer.every(1_000, (cx) => { if (jkState().pipelines?.some(running)) cx.notify(); });
+    cx.timer.every(1_000, (cx) => { if (shown() && jkState().pipelines?.some(running)) cx.notify(); });
     if (view === "usage") {
-      cx.timer.every(15_000, (cx) => cx.notify());
+      cx.timer.every(15_000, (cx) => { if (shown()) cx.notify(); });
       if (!this.providers.length) this.refresh(cx, false);
       return;
     }
     if (view) return;
-    cx.timer.every(POLL_MS, (cx) => this.refresh(cx, false));
+    cx.timer.every(POLL_MS, (cx) => { if (shown()) this.refresh(cx, false); });
     this.refresh(cx, false);
     this.readJk(cx);
-    cx.timer.every(5_000, (cx) => { if (Date.now() >= this.jkNextAt) this.readJk(cx); });
+    cx.timer.every(5_000, (cx) => { if (shown() && Date.now() >= this.jkNextAt) this.readJk(cx); });
     this.readSys(cx);
-    cx.timer.every(SYS_POLL_MS, (cx) => this.readSys(cx));
+    cx.timer.every(SYS_POLL_MS, (cx) => { if (shown()) this.readSys(cx); });
   }
 
   readSys(cx) {

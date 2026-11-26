@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { theme, exec, checking, panes, spaces, props, settings, openOverlay, closeOverlay, focused, setShared, run } from "herdr";
+import { theme, exec, checking, panes, spaces, props, settings, openOverlay, closeOverlay, focused, setShared, run, window } from "herdr";
 import { BranchesPopup, WIDTH, HEIGHT, branchesState } from "./branches.js";
 
 // macOS가 입력 소스 전환을 mod에 알려주지 않으므로 짧은 간격으로 읽는다.
@@ -9,6 +9,8 @@ const INPUT_POLL_MS = 700;
 const GIT_POLL_MS = 3000;
 const POPUP_GAP = 6; // 브랜치 팝업과 푸터 위쪽 경계 사이 간격
 const REOPEN_GUARD_MS = 400;
+// 창이 최소화되거나 가려져 화면에 없으면 주기 작업을 건너뛴다. 다시 보이면 다음 주기에 이어서 읽는다.
+const shown = () => window()?.visible !== false;
 
 async function readInputSource() {
   const r = await exec("defaults", ["read", "com.apple.HIToolbox", "AppleSelectedInputSources"], { timeout: 2000 }).catch(() => null);
@@ -42,13 +44,13 @@ export default class WorkspaceStatus extends View {
     this.cwd = null;
     this.git = null;
     if (checking()) return;
-    const pollInput = (cx) => cx.spawn(async (cx) => {
+    const pollInput = (cx) => shown() && cx.spawn(async (cx) => {
       const next = await readInputSource();
       if (next !== this.input) { this.input = next; cx.notify(); }
     });
     pollInput(cx);
     cx.timer.every(INPUT_POLL_MS, pollInput);
-    cx.timer.every(GIT_POLL_MS, (cx) => this.refreshGit(cx));
+    cx.timer.every(GIT_POLL_MS, (cx) => { if (shown()) this.refreshGit(cx); });
   }
 
   close() {

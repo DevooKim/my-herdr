@@ -1,6 +1,6 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme, agents, focused, panes, spaces, hc, shared, setShared, props, closeOverlay, checking, run, nextCommand } from "herdr";
+import { theme, agents, focused, panes, spaces, hc, shared, setShared, props, closeOverlay, checking, run, nextCommand, window } from "herdr";
 import { readSearchPage, readRepoPage, findRepo, knownRepo, PAGE_SIZE } from "./data.js";
 import { PagedLists } from "./pages.js";
 import { accounts, chosenAccount, chooseAccount, openUrl, ALL } from "./lib/github.js";
@@ -82,7 +82,7 @@ export default class Prs extends View {
       this.avatars = await cached();
       cx.notify();
     });
-    cx.timer.every(POLL_MS, (cx) => this.redraw(cx, true));
+    cx.timer.every(POLL_MS, (cx) => { if (window()?.visible !== false) this.redraw(cx, true); });
     accounts().then((hosts) => { this.hosts = hosts; }).catch(() => null);
   }
 

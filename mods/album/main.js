@@ -1,6 +1,6 @@
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { exec, home, appHome, props, theme, run, nextCommand, watchFolder, checking, pickFolder, layout } from "herdr";
+import { exec, home, appHome, props, theme, run, nextCommand, watchFolder, checking, pickFolder, layout, window } from "herdr";
 
 // 헤더는 my-pane과 같게 테마 background 색의 불투명도만 이 비율로 줄인다.
 const HEADER_OPACITY = 0.1;
@@ -179,7 +179,7 @@ export default class Album extends View {
       }
     });
     this.timer = cx.timer.every(interval * 1000, (cx) => {
-      if (this.list.length > 1 && !this.editing) { this.next(); cx.notify(); }
+      if (this.list.length > 1 && !this.editing && window()?.visible !== false) { this.next(); cx.notify(); }
     });
   }
 
