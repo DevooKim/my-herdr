@@ -365,7 +365,7 @@ export default class Cast extends View {
       .gap(10)
       .bg(t.popover)
       .rounded(14)
-      .border_1()
+      .border_2()
       .border_color(t.accent)
       .shadow_lg()
       .child(h_flex().items_center()

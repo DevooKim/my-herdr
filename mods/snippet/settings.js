@@ -125,7 +125,7 @@ export class SettingsDialog {
           .on_click((_e, cx) => { onClick(); cx.notify(); }))
         .child(content);
 
-    const header = h_flex().h(46).flex_none().pl(16).pr(10).gap(8).items_center().border_b(1).border_color(t.border)
+    const header = h_flex().h(46).flex_none().pl(16).pr(10).gap(8).items_center().border_b(2).border_color(t.border)
       .child(div().text_size(14).font_semibold().text_color(t.foreground).child("스니펫"))
       .child(div().text_size(12).text_color(t.dim).child(String(list.length)))
       .child(div().flex_1())
@@ -150,7 +150,7 @@ export class SettingsDialog {
       .child(div().text_size(15).child("+"))
       .child(div().child("새 스니펫"));
 
-    const left = v_flex().w(220).flex_none().h_full().bg(t.surface).border_r(1).border_color(t.border)
+    const left = v_flex().w(220).flex_none().h_full().bg(t.surface).border_r(2).border_color(t.border)
       .child(addRow)
       .child(v_flex().id("set-list").flex_1().min_h(0).overflow_y_scrollbar()
         .when(!list.length, (el) => el.child(div().px(14).py(12).text_color(t.dim).child("아직 스니펫이 없습니다.")))
@@ -192,7 +192,7 @@ export class SettingsDialog {
           .on_click((_e, cx) => { this.add(); cx.notify(); })
           .child("+ 새 스니펫")));
 
-    return v_flex().id("snippet-settings").w_full().h(SETTINGS_HEIGHT).rounded(12).border_1().border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.5)
+    return v_flex().id("snippet-settings").w_full().h(SETTINGS_HEIGHT).rounded(12).border_2().border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.5)
       .child(header)
       .child(h_flex().flex_1().min_h(0).child(left).child(right));
   }

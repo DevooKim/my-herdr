@@ -137,7 +137,7 @@ export default class Background extends View {
       .gap(10)
       .bg(t.popover)
       .rounded(8)
-      .border_1()
+      .border_2()
       .border_color(t.accent)
       .shadow_lg()
       .overflow_hidden()

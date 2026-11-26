@@ -44,7 +44,7 @@ export default class SidebarFooter extends View {
     const collapsed = narrow(root);
     const blocks = BLOCKS.filter((b) => find(root, b.id)).map((b) => button(b, !find(root, b.id).hidden, () => run("layout.toggle", { id: b.id })));
     const openers = OPENERS.map((o) => button(o, false, () => run("mod.open", { name: o.id })));
-    return h_flex().size_full().px(10).gap(4).items_center().bg(t.chrome).border_t(1).border_color(t.border)
+    return h_flex().size_full().px(10).gap(4).items_center().bg(t.chrome).border_t(2).border_color(t.border)
       .when(collapsed, (el) => el.px(0).justify_center())
       .when(!collapsed, (el) => el.children(blocks).children(openers).child(div().flex_1()))
       .child(button(SETTINGS, false, SETTINGS.action));

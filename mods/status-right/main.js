@@ -180,7 +180,7 @@ export default class StatusRight extends View {
       .children(shown.map((p) => this.usageChip(t, p)))
       .when(!shown.length, (el) => el.child(div().text_color(t.dim).child(this.loading && !this.providers.length ? "사용량 읽는 중…" : "사용량")));
     return h_flex().size_full().px(8).gap(4).items_center().justify_end()
-      .bg(t.chrome).border_t(1).border_color(t.border)
+      .bg(t.chrome).border_t(2).border_color(t.border)
       .text_size(11.8).text_color(t.muted)
       .child(sysChip(t))
       .child(jk)

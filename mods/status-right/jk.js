@@ -160,9 +160,9 @@ export function jkPanel(t) {
   const groups = [...new Set(rest.map((p) => p.group || ""))];
   const heading = (text) => div().px(8).pt(10).pb(4).text_size(11).font_semibold().text_color(t.muted).child(text);
   // 틀(둥근 모서리, 배경, 테두리, 헤더)은 다른 패널 mod(Files, Changes 등)와 같게 그린다.
-  return v_flex().id("jk-panel").size_full().min_h(0).rounded(10).overflow_hidden().border_1().border_color(t.border)
+  return v_flex().id("jk-panel").size_full().min_h(0).rounded(10).overflow_hidden().border_2().border_color(t.border)
     .text_color(t.foreground).text_size(13)
-    .child(h_flex().h(30).flex_none().bg(fade(t.background, HEADER_OPACITY)).px(14).gap(8).items_center().border_b(1).border_color(t.border)
+    .child(h_flex().h(30).flex_none().bg(fade(t.background, HEADER_OPACITY)).px(14).gap(8).items_center().border_b(2).border_color(t.border)
       .child(div().font_semibold().child("Jenkins"))
       .child(div().flex_1().min_w(0).truncate().text_right().text_size(12).text_color(t.dim).child(at ? `${duration(Date.now() - at)} 전 읽음` : "")))
     .child(v_flex().id("jk-list").flex_1().min_h(0).overflow_y_scrollbar().p(6)

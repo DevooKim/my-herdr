@@ -108,7 +108,7 @@ export default class WorkspaceStatus extends View {
     // 포커스가 다른 폴더로 옮겨 가면 다음 주기를 기다리지 않고 바로 읽는다.
     if (!checking() && this.target() !== this.cwd) this.refreshGit(cx);
     const g = this.cwd ? this.git : null;
-    return h_flex().size_full().px(8).gap(14).items_center().bg(t.chrome).border_t(1).border_color(t.border).text_size(11.8)
+    return h_flex().size_full().px(8).gap(14).items_center().bg(t.chrome).border_t(2).border_color(t.border).text_size(11.8)
       .when(Boolean(g?.branch), el => el.child(h_flex().id("branch-chip").h_full().px(6).gap(6).items_center().rounded(5).cursor_pointer()
         .text_color(t.muted).hover((s) => s.bg(t.hover))
         .on_mouse_down("left", (e) => {

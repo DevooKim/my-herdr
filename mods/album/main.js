@@ -326,7 +326,7 @@ export default class Album extends View {
     const step = (move, cx) => { move(); cx.notify(); };
     const caption = this.editing ? "Settings" : file ? `${base(file)}${this.list.length > 1 ? `  ${this.index + 1}/${this.list.length}` : ""}` : "";
     return v_flex().id("album").size_full().min_h(0).rounded(10).overflow_hidden()
-      .border_1().border_color(this.fh.is_focused() || this.editing ? t.accent : t.border).track_focus(this.fh)
+      .border_2().border_color(this.fh.is_focused() || this.editing ? t.accent : t.border).track_focus(this.fh)
       .text_color(t.foreground).text_size(13)
       .on_mouse_down("left", (_e, cx) => { if (!this.editing) this.focusPanel(cx); })
       .on_key_down((e, cx) => {
@@ -338,7 +338,7 @@ export default class Album extends View {
         else if (e.key === "right" || e.key === "space") { cx.stop_propagation(); step(() => this.next(), cx); }
         else if (e.key === "left") { cx.stop_propagation(); step(() => this.prev(), cx); }
       })
-      .child(h_flex().h(30).flex_none().bg(fade(t.background, HEADER_OPACITY)).px(14).gap(8).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().h(30).flex_none().bg(fade(t.background, HEADER_OPACITY)).px(14).gap(8).items_center().border_b(2).border_color(t.border)
         .child(div().font_semibold().child("Album"))
         .child(div().flex_1().min_w(0).truncate().text_right().text_size(12).text_color(t.dim).child(caption))
         .child(div().id("album-gear").size(24).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()

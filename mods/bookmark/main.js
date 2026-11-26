@@ -88,7 +88,7 @@ export default class Bookmarks extends View {
       ...(i >= 0 && i < list.length - 1 ? [["Move down", () => move(key, i + 1)]] : []),
       ["Remove", () => remove(key), true],
     ];
-    return v_flex().size_full().p(5).rounded(8).border_1().border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.8).text_color(t.foreground).children(
+    return v_flex().size_full().p(5).rounded(8).border_2().border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.8).text_color(t.foreground).children(
       entries.map(([label, action, danger], n) =>
         v_flex()
           .when(Boolean(danger), (el) => el.child(div().mx(7).my(4).h(1).bg(t.border)))
@@ -292,7 +292,7 @@ export default class Bookmarks extends View {
       .min_h(0)
       .rounded(10)
       .overflow_hidden()
-      .border_1()
+      .border_2()
       .border_color(this.fh?.is_focused() ? t.accent : t.border)
       .when(Boolean(this.fh), (el) => el.track_focus(this.fh)
         .on_mouse_down("left", (_e, cx) => { if (!(this.editing)) this.focusPanel(cx); })
@@ -308,7 +308,7 @@ export default class Bookmarks extends View {
           .pr(8)
           .gap(8)
           .items_center()
-          .border_b(1)
+          .border_b(2)
           .border_color(t.border)
           .child(div().flex_1().font_semibold().child("Bookmarks"))
           .child(this.headerButton("bm-add-cwd", "plus", "Bookmark the focused folder", () => this.addFocused(), t))

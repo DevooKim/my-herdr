@@ -110,7 +110,7 @@ export default class CloseGuard extends View {
       .p(18)
       .gap(12)
       .rounded(12)
-      .border_1()
+      .border_2()
       .border_color(t.accent)
       .shadow_lg()
       .overflow_hidden()

@@ -60,7 +60,7 @@ async function popup(a) {
   const r = await exec("hc", ["run", "--bg", "--json", "--no-parent", "--rm", "--cwd", cwd(), "--", "/bin/zsh", "-lc", a.command]).catch((e) => ({ code: -1, stderr: String(e) }));
   const address = r.code === 0 ? JSON.parse(r.stdout).address : null;
   if (!address) { notify({ title: `${a.name} 실패`, body: (r.stderr || r.stdout || "").trim().slice(-300), level: "error" }); return; }
-  openOverlay({ layout: { id: "kb-popup", type: "block", content: { terminal: address }, background: "popover", radius: 12, shadow: "lg", padding: 8, border: { width: 1, color: "accent" } }, kind: "dialog", frame: "none", modal: true, width: 0.8, height: 0.8 });
+  openOverlay({ layout: { id: "kb-popup", type: "block", content: { terminal: address }, background: "popover", radius: 12, shadow: "lg", padding: 8, border: { width: 2, color: "accent" } }, kind: "dialog", frame: "none", modal: true, width: 0.8, height: 0.8 });
 }
 
 // keys.json에 적는 값. 이 값과 같은 항목만 이 화면이 만든 것으로 보고 고치거나 지운다.
@@ -241,12 +241,12 @@ export default class Kb extends View {
   render() {
     if (!this.overlay) return div();
     const t = theme();
-    const header = h_flex().h(30).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
+    const header = h_flex().h(30).flex_none().px(14).gap(8).items_center().border_b(2).border_color(t.border)
       .child(svg("mods/kb/keyboard.svg").size(14).text_color(t.dim))
       .child(div().flex_1().font_medium().text_color(t.foreground).child(this.form ? (this.form.prev ? "동작 수정" : "동작 추가") : "단축키 동작"))
       .when(!this.form, (el) => el.child(this.iconButton(t, "kb-add", "plus", (cx) => this.edit(null, cx))))
       .child(this.iconButton(t, "kb-close", "x", () => closeOverlay(this.overlay)));
-    return v_flex().id("kb").size_full().min_h(0).rounded(12).border_1().border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.5).text_color(t.foreground)
+    return v_flex().id("kb").size_full().min_h(0).rounded(12).border_2().border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.5).text_color(t.foreground)
       .child(header)
       .when(Boolean(this.form), (el) => el.child(this.formView(t)))
       .when(!this.form, (el) => el

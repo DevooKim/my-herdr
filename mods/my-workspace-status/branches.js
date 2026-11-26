@@ -96,7 +96,7 @@ export class BranchesPopup {
       .child(div().flex_1().truncate().text_color(b.current ? t.foreground : t.muted).when(b.current, (d) => d.font_semibold()).child(b.name))
       .child(div().flex_none().text_size(11).text_color(t.dim).child(this.busy === b.name ? "checkout 중…" : b.when));
     const empty = (text, color) => div().px(10).py(8).text_color(color ?? t.dim).child(text);
-    return v_flex().id("branches").track_focus(this.handle).w_full().h(HEIGHT).p(10).gap(8).rounded(8).border_1().border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.5)
+    return v_flex().id("branches").track_focus(this.handle).w_full().h(HEIGHT).p(10).gap(8).rounded(8).border_2().border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.5)
       .on_key_down((e, cx) => {
         if (e.key === "escape") return this.close();
         if (e.key === "down") this.move(1, rows.length);

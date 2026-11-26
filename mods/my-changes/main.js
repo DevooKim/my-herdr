@@ -328,13 +328,13 @@ export default class Changes extends View {
     else this.refreshIfDue(cx);
     const t = theme(), size = settings().font_size, add = this.files.reduce((n, f) => n + f.add, 0), del = this.files.reduce((n, f) => n + f.del, 0);
     const enabled = Boolean(this.message.trim() && this.root && !this.busy && !this.loading);
-    return v_flex().id("changes").size_full().min_h(0).rounded(10).overflow_hidden().border_1().border_color(this.fh.is_focused() || this.typing ? t.accent : t.border)
+    return v_flex().id("changes").size_full().min_h(0).rounded(10).overflow_hidden().border_2().border_color(this.fh.is_focused() || this.typing ? t.accent : t.border)
       .on_mouse_down("left", (_e, cx) => { if (!(this.typing)) this.focusPanel(cx); }).text_color(t.foreground).text_size(13).track_focus(this.handle)
       .on_key_down((e, cx) => {
         if (e.key === "escape" && this.typing) { this.typing = false; this.focusPanel(cx); cx.stop_propagation(); }
         else if (e.key === "escape") { cx.stop_propagation(); run("pane.go", { direction: "left" }); }
       })
-      .child(h_flex().h(30).flex_none().bg(fade(t.background, HEADER_OPACITY)).px(14).gap(8).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().h(30).flex_none().bg(fade(t.background, HEADER_OPACITY)).px(14).gap(8).items_center().border_b(2).border_color(t.border)
         .child(div().font_semibold().child("Changes"))
         .child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted).child(`${this.files.length} files`))
         .child(div().flex_1()).child(div().text_size(11).text_color(t.ansi2).child(`+${add}`)).child(div().text_size(11).text_color(t.ansi1).child(`−${del}`)))

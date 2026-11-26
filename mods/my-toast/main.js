@@ -26,7 +26,7 @@ export default class Toast extends View {
       .items_center()
       .bg(t.popover)
       .rounded(10)
-      .border_1()
+      .border_2()
       .border_color(t.accent)
       .shadow_lg()
       .overflow_hidden()

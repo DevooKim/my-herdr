@@ -123,11 +123,11 @@
                   },
                   "background": "#00000000",
                   "border": {
-                    "width": 1,
+                    "width": 2,
                     "color": "border"
                   },
                   "focus": {
-                    "width": 1,
+                    "width": 2,
                     "color": "accent"
                   },
                   "radius": 10,
@@ -372,8 +372,8 @@
     12
   ],
   "divider": {
-    "width": 1,
-    "color": "#ffffff14"
+    "width": 2,
+    "color": "divider"
   },
   "titlebar": "none",
   "traffic_lights": [
@@ -382,6 +382,9 @@
   ],
   "window_blur": true,
   "terminal_opacity": 0,
-  "theme": "my1",
+  "theme": {
+    "light": "my1-light",
+    "dark": "my1"
+  },
   "toast": "my-toast"
 }

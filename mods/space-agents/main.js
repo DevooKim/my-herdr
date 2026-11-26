@@ -457,7 +457,7 @@ export default class Spaces extends View {
     const list = collapsed
       ? v_flex().flex_none().items_center().gap(2).py(4).children(names.map(chip))
       : h_flex().flex_none().flex_wrap().gap(4).px(8).py(6).children(names.map(chip));
-    if (collapsed || !sel) return v_flex().flex_none().border_b(1).border_color(t.border).child(list);
+    if (collapsed || !sel) return v_flex().flex_none().border_b(2).border_color(t.border).child(list);
 
     const { repair, machine, connected, rebuilt, login } = this.machineInfo(sel);
     const notes = [];
@@ -480,7 +480,7 @@ export default class Spaces extends View {
           .text_color(t.foreground).bg(t.raised).cursor_pointer().hover((s) => s.bg(t.hover))
           .on_click((_e, cx) => { cx.write_to_clipboard(login); this.copiedLogin = login; cx.notify(); })
           .child(this.copiedLogin === login ? "Copied" : "Copy"))));
-    return v_flex().flex_none().border_b(1).border_color(t.border).child(list)
+    return v_flex().flex_none().border_b(2).border_color(t.border).child(list)
       .when(notes.length > 0, (el) => el.child(v_flex().px(16).pb(6).gap(4).text_size(11).children(notes)));
   }
 
