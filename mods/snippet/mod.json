@@ -1,1 +1,1 @@
-{ "place": "none", "title": "Snippet" }
+{"place": "none", "title": "Snippet", "palette": [{"title": "Snippet 목록", "command": "snippet.open", "words": "스니펫 snippet 붙여넣기"}, {"title": "Snippet 관리", "command": "snippet.settings", "words": "스니펫 snippet 설정 추가"}]}

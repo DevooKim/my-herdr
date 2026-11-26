@@ -5,7 +5,7 @@
 import { View, div } from "gpui-kit";
 import { focused, settings, openOverlay, closeOverlay, shared, setShared, hc, run, notify, checking, props, nextCommand } from "herdr";
 import { ListPopup, WIDTH, listHeight, listState } from "./list.js";
-import { SettingsDialog } from "./settings.js";
+import { SettingsDialog, SETTINGS_WIDTH, SETTINGS_HEIGHT } from "./settings.js";
 import { OUTBOX, ANCHOR } from "./store.js";
 
 const POPUP_GAP = 6; // 목록 팝업과 푸터 위쪽 경계 사이 간격
@@ -25,7 +25,12 @@ export default class Snippet extends View {
     else if (view === "settings") this.popup = new SettingsDialog(cx);
     if (this.popup || checking()) return;
     cx.spawn(async () => {
-      for (;;) if ((await nextCommand()) === "toggle") this.toggleList();
+      for (;;) {
+        const c = await nextCommand();
+        if (c === "toggle") this.toggleList();
+        else if (c === "open") this.openList(null);
+        else if (c === "settings") openOverlay({ mod: "snippet", kind: "dialog", width: SETTINGS_WIDTH, height: SETTINGS_HEIGHT, props: { view: "settings" } });
+      }
     });
   }
 
@@ -47,18 +52,18 @@ export default class Snippet extends View {
   toggleList() {
     if (listState.open) return closeOverlay(listState.open);
     if (Date.now() - listState.closedAt < REOPEN_GUARD_MS) return;
-    this.openList();
+    this.openList(shared(ANCHOR));
   }
 
   // popup은 포인터에서 아래로 열리고 크기는 zoom만큼 커진다. 그래서 푸터 위쪽 경계 바로 위에 오도록 직접 위치를 준다.
-  // 칩이 mouse down에서 남긴 위치와, 그때 포커스돼 있던 보낼 터미널을 쓴다.
-  openList() {
+  // 칩에서 열면 칩이 mouse down에서 남긴 위치와 그때 포커스돼 있던 터미널을 쓴다.
+  // 팔레트에서 열면 위치 없이 가운데에 열고, 지금 포커스된 터미널로 보낸다.
+  openList(p) {
     const z = Number(settings().zoom) || 1;
-    const p = shared(ANCHOR);
     const height = listHeight();
     openOverlay({
       mod: "snippet",
-      kind: "popup",
+      kind: p ? "popup" : "dialog",
       width: WIDTH,
       height,
       ...(p ? { at: { x: Math.max(8, p.x - 12), y: Math.max(8, p.top - POPUP_GAP - height * z) } } : {}),
