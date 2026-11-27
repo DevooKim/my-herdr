@@ -61,6 +61,10 @@ for f in "$ROOT"/themes/*.json; do
   link "$f" "$HOME_DIR/themes/$(basename "$f")"
 done
 
+# 프로그램 이름·아이콘 덮어쓰기와 그 아이콘들.
+link "$ROOT/programs.json" "$HOME_DIR/programs.json"
+link "$ROOT/program-icons" "$HOME_DIR/program-icons"
+
 if command -v herdr-app >/dev/null 2>&1; then
   for dir in "$ROOT"/mods/*/; do
     herdr-app check "$HOME_DIR/mods/$(basename "$dir")" >/dev/null 2>&1 \
