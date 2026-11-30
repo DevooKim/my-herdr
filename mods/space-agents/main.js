@@ -146,6 +146,7 @@ export default class Spaces extends View {
     // 목록에 보여 줄 머신. null은 이 컴퓨터다.
     try { this.selected = JSON.parse(localStorage.getItem("machines.selected") ?? "null"); } catch { this.selected = null; }
     this.lastActive = spaces().find((s) => s.active)?.id;
+    this.lastSpaces = spaces();
     this.refreshMachines(cx);
     // program.agent turns true only once an agent reports its status; the agent menu's
     // programs (pi, codex, ...) count as agents from the start.
@@ -753,11 +754,23 @@ export default class Spaces extends View {
     }
     // 키보드나 다른 mod로 다른 머신의 스페이스로 옮겨 가면 그 머신을 보여 준다.
     // 활성 스페이스가 바뀔 때만 따라가야 사람이 다른 머신을 골라 둘 수 있다.
+    // 활성 스페이스를 닫으면 Herdr가 머신을 가리지 않고 다음 스페이스를 고른다. 같은 머신에 남은
+    // 스페이스가 있으면 닫힌 자리의 다음(없으면 이전) 스페이스로 옮기고 머신 선택은 그대로 둔다.
     const activeSpace = sp.find((p) => p.active);
     if (activeSpace?.id !== this.lastActive) {
+      const before = this.lastSpaces ?? [];
+      const at = before.findIndex((p) => p.id === this.lastActive);
+      const closed = at !== -1 && !ids.has(this.lastActive) ? before[at] : null;
+      const machine = closed?.machine ?? null;
+      const stay = (p) => p && ids.has(p.id) && (p.machine ?? null) === machine;
+      const next = closed && activeSpace && (activeSpace.machine ?? null) !== machine
+        ? (before.slice(at + 1).find(stay) ?? before.slice(0, at).reverse().find(stay))
+        : null;
       this.lastActive = activeSpace?.id;
-      if (activeSpace && (activeSpace.machine ?? null) !== this.selectedMachine()) this.select(activeSpace.machine ?? null);
+      if (next) run("space.select", { id: next.id });
+      else if (activeSpace && (activeSpace.machine ?? null) !== this.selectedMachine()) this.select(activeSpace.machine ?? null);
     }
+    this.lastSpaces = sp;
     const list = this.grouped(t, collapsed);
     // agent.next / agent.prev follow the order shown: spaces top to bottom, agents under each.
     if (!collapsed) setAgentOrder((this.rows ?? []).flatMap((r) => (this.agentsBySpace.get(r.w.id) ?? []).filter((a) => !a.plain).map((a) => a.address)));
