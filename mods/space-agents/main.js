@@ -520,8 +520,10 @@ export default class Spaces extends View {
   gitTail(g, tree, name, t) {
     const raw = g.branch ?? "detached";
     const where = raw.toLowerCase() === name.toLowerCase() ? "" : raw;
+    // 자리가 모자라면 스페이스 이름보다 브랜치가 먼저 줄어든다. 브랜치가 최소 너비에 닿은 뒤에야 이름이 줄어든다.
     return h_flex()
       .flex_auto()
+      .flex_shrink(100)
       .min_w(where ? SIDE_MIN : 0)
       .gap(5)
       .justify_end()
