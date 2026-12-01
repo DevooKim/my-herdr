@@ -132,6 +132,15 @@
       }
     }
   },
+  "layout:personal": {
+    "cmd-alt-o": "bookmark-tabs.bookmarks",
+    "ctrl-alt-p": "bookmark-tabs.prs",
+    "ctrl-b o": "layout.toggle:panel-bottom",
+    "ctrl-b shift-o": "bookmark-tabs.panel-equal",
+    "ctrl-b shift-b": "layout.toggle:panel",
+    "ctrl-b shift-r": "kb.gh-browse",
+    "ctrl-b shift-p": "kb.gh-pr"
+  },
   "terminal": {
     "cmd-c": "terminal.copy",
     "cmd-v": "terminal.paste",

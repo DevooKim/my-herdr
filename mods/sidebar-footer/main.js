@@ -3,7 +3,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, HoverCard } from "gpui-base";
-import { theme, layout, run } from "herdr";
+import { theme, layout, props, run } from "herdr";
 
 const BLOCKS = [
   { id: "sidebar-album", name: "Album", icon: "mods/album/album.svg" },
@@ -42,8 +42,9 @@ export default class SidebarFooter extends View {
       return HoverCard.new(`footer-tip-${id}`).anchor("bottom_center").open_delay(500).close_delay(0).trigger(trigger).content(tip);
     };
     const collapsed = narrow(root);
-    const blocks = BLOCKS.filter((b) => find(root, b.id)).map((b) => button(b, !find(root, b.id).hidden, () => run("layout.toggle", { id: b.id })));
-    const openers = OPENERS.map((o) => button(o, false, () => run("mod.open", { name: o.id })));
+    const hidden = new Set(props()?.hide ?? []);
+    const blocks = BLOCKS.filter((b) => !hidden.has(b.id) && find(root, b.id)).map((b) => button(b, !find(root, b.id).hidden, () => run("layout.toggle", { id: b.id })));
+    const openers = OPENERS.filter((o) => !hidden.has(o.id)).map((o) => button(o, false, () => run("mod.open", { name: o.id })));
     return h_flex().size_full().px(10).gap(4).items_center().bg(t.chrome).border_t(2).border_color(t.border)
       .when(collapsed, (el) => el.px(0).justify_center())
       .when(!collapsed, (el) => el.children(blocks).children(openers).child(div().flex_1()))

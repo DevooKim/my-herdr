@@ -49,12 +49,13 @@ export default class StatusRight extends View {
     this.providers = shared(KEY) ?? [];
     this.at = shared(AT_KEY) ?? null;
     this.loading = false;
+    this.jkEnabled = props()?.jk !== false;
     this.jkReading = false;
     this.jkNextAt = 0;
     if (view === "usage") usageState.open = props()?.overlay ?? null;
     if (checking()) return;
     // 진행 중인 빌드의 경과 시간과 진행 막대는 매초 갱신한다.
-    cx.timer.every(1_000, (cx) => { if (shown() && jkState().pipelines?.some(running)) cx.notify(); });
+    if (this.jkEnabled) cx.timer.every(1_000, (cx) => { if (shown() && jkState().pipelines?.some(running)) cx.notify(); });
     if (view === "usage") {
       cx.timer.every(15_000, (cx) => { if (shown()) cx.notify(); });
       if (!this.providers.length) this.refresh(cx, false);
@@ -63,8 +64,10 @@ export default class StatusRight extends View {
     if (view) return;
     cx.timer.every(POLL_MS, (cx) => { if (shown()) this.refresh(cx, false); });
     this.refresh(cx, false);
-    this.readJk(cx);
-    cx.timer.every(5_000, (cx) => { if (shown() && Date.now() >= this.jkNextAt) this.readJk(cx); });
+    if (this.jkEnabled) {
+      this.readJk(cx);
+      cx.timer.every(5_000, (cx) => { if (shown() && Date.now() >= this.jkNextAt) this.readJk(cx); });
+    }
     this.readSys(cx);
     cx.timer.every(SYS_POLL_MS, (cx) => { if (shown()) this.readSys(cx); });
   }
@@ -167,10 +170,11 @@ export default class StatusRight extends View {
     const shown = this.providers.filter((p) => p.rows.length && inChip(p.id));
     // 클릭 범위는 칩이 그려진 부분뿐이다.
     const chipBox = (id) => h_flex().id(id).h_full().px(6).gap(14).items_center().rounded(5).cursor_pointer().hover((s) => s.bg(t.hover));
-    const jkChip = chipBox("jk-chip").on_click(() => this.toggleJkPanel()).child(jkChipBody(t));
-    const jk = HoverCard.new("jk-hover").anchor("bottom_center").open_delay(300).close_delay(100)
-      .trigger(jkChip)
-      .content(div().pb(POPUP_GAP).child(jkHover(t)));
+    const jk = this.jkEnabled
+      ? HoverCard.new("jk-hover").anchor("bottom_center").open_delay(300).close_delay(100)
+        .trigger(chipBox("jk-chip").on_click(() => this.toggleJkPanel()).child(jkChipBody(t)))
+        .content(div().pb(POPUP_GAP).child(jkHover(t)))
+      : null;
     const usage = chipBox("usage-chip")
       .on_mouse_down("left", (e) => {
         this.wasOpen = usageState.open;
@@ -183,7 +187,7 @@ export default class StatusRight extends View {
       .bg(t.chrome).border_t(2).border_color(t.border)
       .text_size(11.8).text_color(t.muted)
       .child(sysChip(t))
-      .child(jk)
+      .when(Boolean(jk), (el) => el.child(jk))
       .child(usage);
   }
 }

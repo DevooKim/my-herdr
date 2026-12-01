@@ -121,7 +121,7 @@ export default class WorkspaceStatus extends View {
         .when(g.ahead > 0, el => el.child(div().text_color(t.ansi2).child(`↑${g.ahead}`)))
         .when(g.behind > 0, el => el.child(div().text_color(t.ansi1).child(`↓${g.behind}`)))
         .when(g.changed > 0, el => el.child(div().text_color(t.dim).child(`±${g.changed}`)))))
-      .child(h_flex().id("snippet-chip").h_full().px(6).gap(6).items_center().rounded(5).cursor_pointer()
+      .when(props()?.snippet !== false, el => el.child(h_flex().id("snippet-chip").h_full().px(6).gap(6).items_center().rounded(5).cursor_pointer()
         .text_color(t.muted).hover((s) => s.bg(t.hover))
         // 목록 팝업은 snippet mod가 연다. 팝업 위치와 보낼 터미널은 누른 순간의 값으로 넘긴다.
         .on_mouse_down("left", (e) => {
@@ -129,7 +129,7 @@ export default class WorkspaceStatus extends View {
         })
         .on_click(() => run("snippet.toggle"))
         .child(svg("mods/snippet/snippet.svg").size(13))
-        .child("Snippet"))
+        .child("Snippet")))
       .when(Boolean(this.input), el => el.child(div().text_color(t.foreground).child(this.input)));
   }
 }

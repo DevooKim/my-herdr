@@ -25,6 +25,7 @@ const WORKTREE = [
 const SCOPES = [
   { id: "global", label: "모든 layout" },
   { id: "layout:work", label: "work layout" },
+  { id: "layout:personal", label: "personal layout" },
 ];
 
 const cwd = () => focused()?.cwd ?? home();
