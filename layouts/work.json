@@ -83,7 +83,7 @@
       "size": {
         "px": 302
       },
-      "min": 44,
+      "min": 32,
       "max": 480,
       "background": "#0000000a",
       "resizable": false
