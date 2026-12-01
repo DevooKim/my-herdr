@@ -5,7 +5,7 @@ import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 
 // Grok 로고는 흑백이라 테마 글자색을 쓴다.
-const BRAND = { claude: "#D97757", codex: "#10A37F", gemini: "#3186FF" };
+const BRAND = { claude: "#D97757", codex: "#10A37F", antigravity: "#3186FF" };
 export const brand = (t, id) => BRAND[id] ?? t.foreground;
 
 export const WIDTH = 360;

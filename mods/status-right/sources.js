@@ -144,33 +144,47 @@ async function codex(force) {
   return installed ? { ...base, rows: [], note: "사용량을 읽지 못했습니다. Codex 로그인을 확인하세요." } : null;
 }
 
-// ---- Gemini CLI -----------------------------------------------------------
+// ---- Antigravity ----------------------------------------------------------
 
-// 같은 계열 모델은 할당량을 공유하므로 계열마다 가장 많이 쓴 버킷 하나만 보여 준다.
-function family(model) {
-  if (/flash-lite/i.test(model)) return "Flash Lite";
-  if (/flash/i.test(model)) return "Flash";
-  if (/pro/i.test(model)) return "Pro";
-  return model.replace(/^gemini-/, "");
-}
+const AGY_BUCKETS = [
+  ["gemini-5h", "short", "5시간", "5h", SPAN.short],
+  ["gemini-weekly", "week", "주간", "1w", SPAN.week],
+  ["3p-5h", "3p-short", "3P 5시간", "3P 5h", SPAN.short],
+  ["3p-weekly", "3p-week", "3P 주간", "3P 1w", SPAN.week],
+];
 
-function geminiRows(buckets) {
-  const worst = {};
-  for (const b of buckets) {
-    if (!b.modelId || typeof b.remainingFraction !== "number") continue;
-    const f = family(b.modelId);
-    if (!worst[f] || b.remainingFraction < worst[f].remainingFraction) worst[f] = b;
+function agyRows(quota, savedAt) {
+  if (!quota || typeof quota !== "object") return [];
+  const resetOf = (b) => time(b.reset_time) ?? (typeof b.reset_in_seconds === "number" && savedAt ? savedAt + b.reset_in_seconds * 1000 : null);
+  const rows = [];
+  const seen = new Set();
+  for (const [id, key, label, short, span] of AGY_BUCKETS) {
+    const b = quota[id];
+    if (!b || b.disabled || typeof b.remaining_fraction !== "number") continue;
+    seen.add(id);
+    rows.push(row(key, label, short, (1 - b.remaining_fraction) * 100, resetOf(b), span));
   }
-  return Object.entries(worst).map(([f, b]) => row(`family-${f}`, f, f, (1 - b.remainingFraction) * 100, time(b.resetTime), SPAN.day));
+  for (const [id, b] of Object.entries(quota)) {
+    if (seen.has(id) || !b || b.disabled || typeof b.remaining_fraction !== "number") continue;
+    const span = /5h|short/i.test(id) ? SPAN.short : /week/i.test(id) ? SPAN.week : null;
+    rows.push(row(`agy-${id}`, id, id, (1 - b.remaining_fraction) * 100, resetOf(b), span));
+  }
+  return rows;
 }
 
-async function gemini(force) {
-  const base = { id: "gemini", name: "Gemini", icon: "icons/gemini.svg", tint: true };
-  const answer = await kept("agent-usage.gemini", force, () => script("gemini-usage.sh", 40_000));
-  if (answer?.error === "login") return { ...base, rows: [], note: "로그인이 만료됐습니다. gemini를 실행해 로그인하세요." };
-  if (answer?.buckets) return { ...base, plan: answer.tier, rows: geminiRows(answer.buckets) };
-  const installed = await quietly(() => readTextFile(`${home()}/.gemini/settings.json`));
-  return installed ? { ...base, rows: [], note: "사용량을 읽지 못했습니다." } : null;
+// Antigravity CLI의 /statusline 스크립트(agy-statusline.sh)가 저장한 최신 상태 JSON을 읽는다.
+async function antigravity() {
+  const base = { id: "antigravity", name: "Antigravity", icon: "icons/antigravity.svg" };
+  const snap = await quietly(() => readJson(`${appHome()}/data/agy-statusline.json`));
+  if (snap) {
+    const savedAt = typeof snap.saved_at === "number" ? snap.saved_at : null;
+    const rows = agyRows(snap.quota, savedAt);
+    if (rows.length) return { ...base, asOf: savedAt, rows };
+  }
+  const installed = await exec("/bin/sh", ["-c", "command -v agy"], { timeout: 5000 }).catch(() => null);
+  return installed?.code === 0
+    ? { ...base, rows: [], note: "agy에서 /statusline 설정 후 사용량이 표시됩니다." }
+    : null;
 }
 
 // ---- Grok -----------------------------------------------------------------
@@ -223,6 +237,6 @@ async function grok(force) {
 }
 
 export async function readAll(force = false) {
-  const found = await Promise.all([quietly(() => claude(force)), quietly(() => codex(force)), quietly(() => gemini(force)), quietly(() => grok(force))]);
+  const found = await Promise.all([quietly(() => claude(force)), quietly(() => codex(force)), quietly(() => antigravity()), quietly(() => grok(force))]);
   return found.filter(Boolean);
 }

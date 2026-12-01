@@ -14,7 +14,10 @@
           "id": "brand",
           "type": "block",
           "content": {
-            "mod": "my-workspace-chrome"
+            "mod": "my-workspace-chrome",
+            "props": {
+              "icon": "frame/welcome/herdr.png"
+            }
           },
           "size": {
             "px": 38
@@ -294,7 +297,7 @@
               "id": "status-right",
               "type": "block",
               "size": {
-                "weight": 1
+                "weight": 3
               },
               "content": {
                 "mod": "status-right",

@@ -20,7 +20,7 @@ const shown = () => window()?.visible !== false;
 const KEY = "agent-usage";
 const AT_KEY = "agent-usage.at";
 const CHIP_KEY = "agent-usage.chip";
-const CHIP_DEFAULT = { claude: true, codex: true };
+const CHIP_DEFAULT = { claude: true, codex: true, antigravity: true };
 const POPUP_GAP = 6; // 팝업과 푸터 위쪽 경계 사이 간격
 const REOPEN_GUARD_MS = 400;
 

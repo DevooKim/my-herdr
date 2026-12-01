@@ -354,7 +354,7 @@
               "id": "status-right",
               "type": "block",
               "size": {
-                "weight": 1
+                "weight": 3
               },
               "content": {
                 "mod": "status-right"

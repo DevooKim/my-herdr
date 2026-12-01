@@ -61,9 +61,19 @@ for f in "$ROOT"/themes/*.json; do
   link "$f" "$HOME_DIR/themes/$(basename "$f")"
 done
 
-# 프로그램 이름·아이콘 덮어쓰기와 그 아이콘들.
-link "$ROOT/programs.json" "$HOME_DIR/programs.json"
-link "$ROOT/program-icons" "$HOME_DIR/program-icons"
+# 프로그램 이름·아이콘 덮어쓰기와 그 아이콘들(work 프로필 전용).
+if [ "$PROFILE" = "work" ]; then
+  link "$ROOT/programs.json" "$HOME_DIR/programs.json"
+  link "$ROOT/program-icons" "$HOME_DIR/program-icons"
+else
+  for name in programs.json program-icons; do
+    dst="$HOME_DIR/$name"
+    if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$ROOT/$name" ]; then
+      rm "$dst"
+      echo "unlinked $name"
+    fi
+  done
+fi
 
 if command -v herdr-app >/dev/null 2>&1; then
   for dir in "$ROOT"/mods/*/; do
