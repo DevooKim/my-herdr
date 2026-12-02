@@ -61,7 +61,7 @@ export default class Tabs extends View {
         cx.notify();
       }
     });
-    this.pressed = null;
+    this.drag = null;
     this.scroll = ScrollHandle.new();
     try { this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}"); } catch { this.panels = {}; }
     if (!this.panels || typeof this.panels !== "object" || Array.isArray(this.panels)) this.panels = {};
@@ -155,22 +155,58 @@ export default class Tabs extends View {
     const sideBorder = "#ffffff66";
     // 다른 터미널이 띄운 하위 에이전트에 pane을 준 탭은 이름 앞에 (p)를 붙인다.
     const subs = new Set(terminals().filter(x => x.parent).map(x => x.address));
+    const drag = this.drag;
+    const fromIndex = drag ? shown.findIndex(tab => tab.id === drag.id) : -1;
+    const dragging = Boolean(drag?.active && fromIndex !== -1 && shown.length > 1);
+    const dropSlot = dragging && drag.slot !== null && drag.slot !== fromIndex && drag.slot !== fromIndex + 1 ? drag.slot : null;
+    const updateDrag = (e, cx, slot) => {
+      const d = this.drag;
+      if (!d || shown.length <= 1) return;
+      let changed = false;
+      if (!d.active && Math.hypot(e.position.x - d.startX, e.position.y - d.startY) >= 4) {
+        d.active = true;
+        changed = true;
+      }
+      if (d.active && slot !== undefined && d.slot !== slot) {
+        d.slot = slot;
+        changed = true;
+      }
+      if (changed) cx.notify();
+    };
     const item = (c, i) => {
       const lead = panes().find(p => p.tab === c.id && p.program?.agent) ?? panes().find(p => p.tab === c.id);
       const program = lead?.program;
       const name = label(c, lead);
       const sub = Boolean(lead?.terminal) && subs.has(lead.terminal);
-      return h_flex().id(`tab-${c.id}`).h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
+      const isDragged = dragging && drag.id === c.id;
+      const dropBefore = dropSlot === i;
+      const dropAfter = dropSlot === shown.length && i === shown.length - 1;
+      return h_flex().relative().id(`tab-${c.id}`).h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
         // A rename or status dot on this or an earlier tab can push the active one out.
         .when(i <= active, el => el.on_size_change((_size, cx) => { this.scroll.scroll_to_item(active); cx.notify(); }))
         // 선택된 탭은 왼쪽 사이드바와 같은 배경(layout의 sidebar background)으로 그린다.
-        .border(1).border_color(c.active ? sideBorder : "#00000000").when(c.active, el => el.bg(sideBg)).text_color(c.active ? t.foreground : t.muted)
-        .when(!c.active, el => el.hover(s => s.bg(t.hover)))
-        .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.pressed = i; if (e.click_count === 2) run("tab.rename", { id: c.id }); })
-        .on_mouse_up("left", () => {
-          const from = this.pressed; this.pressed = null;
-          if (from !== null && from !== i) run("tab.move", { id: shown[from].id, index: space.tabs.findIndex(x => x.id === c.id) + 1 });
-          else run("tab.select", { id: c.id });
+        .border(1).border_color(isDragged ? t.accent : c.active ? sideBorder : "#00000000").when(c.active, el => el.bg(sideBg)).text_color(c.active ? t.foreground : t.muted)
+        .when(!c.active && !dragging, el => el.hover(s => s.bg(t.hover)))
+        .when(isDragged, el => el.opacity(0.45))
+        .when(dropBefore || dropAfter, el => el.child(
+          div().absolute().top(3).bottom(3).w(2).rounded(1).bg(t.accent)
+            .when(dropBefore, line => line.left(0))
+            .when(dropAfter, line => line.right(0)),
+        ))
+        .on_mouse_down("left", (e, cx) => {
+          cx.stop_propagation();
+          if (e.click_count === 2) {
+            this.drag = null;
+            run("tab.rename", { id: c.id });
+            cx.notify();
+            return;
+          }
+          this.drag = { id: c.id, startX: e.position.x, startY: e.position.y, active: false, slot: null };
+        })
+        .on_mouse_move((e, cx) => {
+          if (!this.drag) return;
+          const slot = e.local_position.x < e.bounds.width / 2 ? i : i + 1;
+          updateDrag(e, cx, slot);
         })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
         .when(sub, el => el.child(div().flex_none().text_color(t.dim).child("(p)")))
@@ -211,11 +247,37 @@ export default class Tabs extends View {
       return HoverCard.new(`panel-tip-${id}`).open_delay(500).close_delay(0).trigger(button).content(tip);
     };
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome)
-      .on_mouse_up("left", () => { this.pressed = null; })
+      .when(dragging, el => el.cursor_grabbing())
+      .on_window_mouse_up("left", (_e, cx) => {
+        const d = this.drag;
+        if (!d) return;
+        this.drag = null;
+        if (d.active) {
+          const tabs = spaces().find(p => p.active)?.tabs ?? [];
+          const from = tabs.findIndex(tab => tab.id === d.id);
+          if (from !== -1 && d.slot !== null && d.slot !== from && d.slot !== from + 1) {
+            const target = d.slot > from ? d.slot - 1 : d.slot;
+            run("tab.move", { id: d.id, index: target + 1 });
+          }
+        } else {
+          run("tab.select", { id: d.id });
+        }
+        cx.notify();
+      })
       .on_scroll_wheel(e => this.wheel(e))
       .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
-        .children(shown.map(item)))
+        .on_window_mouse_move((e, cx) => {
+          if (!this.drag) return;
+          const outY = e.local_position.y < -24 || e.local_position.y > e.bounds.height + 24;
+          const slot = outY ? null : e.local_position.x < 0 ? 0 : e.local_position.x > e.bounds.width ? shown.length : undefined;
+          updateDrag(e, cx, slot);
+        })
+        .children(shown.map(item))
+        .child(div().flex_1().min_w(0).h_full().on_mouse_move((e, cx) => {
+          if (!this.drag) return;
+          updateDrag(e, cx, shown.length);
+        })))
       .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
       .children(PANELS.filter((p) => enabled.includes(p.id)).map(panelButton))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/bookmark-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
