@@ -6,6 +6,8 @@ Herdr.app records the look in the `herdr.seen` label (the last turn shown).
 A terminal therefore counts as done only while herdr.seen is behind its turn,
 the same rule Herdr.app uses to turn done into idle.
 
+Background sub-agents (a parent and no herdr.space label) never glow or toast.
+
 Exits when the event stream ends (for example a core restart) so launchd starts
 a fresh subscription.
 """
@@ -32,9 +34,14 @@ def log(message):
     print(time.strftime("%H:%M:%S"), message, file=sys.stderr, flush=True)
 
 
+def in_background(term):
+    """A sub-agent with no place in Herdr's spaces: started hidden or parked."""
+    return bool(term.get("parent")) and not (term.get("labels") or {}).get("herdr.space")
+
+
 def effective_status(term):
     """The status glow should show for one terminal fact object, or None."""
-    if not term or term.get("state") != "live":
+    if not term or term.get("state") != "live" or in_background(term):
         return None
     status = term.get("status")
     if not isinstance(status, dict):
