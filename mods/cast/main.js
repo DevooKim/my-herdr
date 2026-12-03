@@ -213,7 +213,7 @@ export default class Cast extends View {
   }
 
   glyph(t, status) {
-    if (status === "working") return svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900);
+    if (status === "working") return svg("mods/my-workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(1200);
     if (status === "blocked" || status === "done") return div().w(12).flex_none().flex().items_center().justify_center().child(div().size(7).rounded(4).bg(t[status]));
     if (status === "idle") return div().w(12).flex_none().text_size(10).text_color(t.muted).child("○");
     return div().w(12).flex_none();

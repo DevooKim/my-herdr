@@ -87,7 +87,7 @@ export default class Background extends View {
   status(t, r) {
     if (!r.agent) return null;
     const st = r.x.status;
-    if (st === "working") return svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900);
+    if (st === "working") return svg("mods/my-workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(1200);
     const label = { blocked: "needs you", done: "finished", idle: "idle" }[st] ?? "idle";
     return h_flex().flex_none().gap(6).items_center().text_size(11).text_color(t[st] ?? t.dim)
       .child(div().size(7).rounded(4).bg(t[st] ?? t.dim))

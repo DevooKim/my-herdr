@@ -66,7 +66,7 @@ export function duration(ms) {
 const elapsed = (p, at) => (running(p) ? p.elapsedMs + (Date.now() - at) : p.elapsedMs);
 
 function statusIcon(t, p, size = 12) {
-  if (running(p)) return svg(`${ICONS}/spinner.svg`).size(size).flex_none().text_color(t.working).spin(900);
+  if (running(p)) return svg("mods/my-workspace-chrome/spinner.svg").size(size).flex_none().text_color(t.working).spin(1200);
   if (p.status === "SUCCESS") return svg(`${ICONS}/circle-check.svg`).size(size).flex_none().text_color(t.done);
   if (p.status === "FAILURE" || p.error) return svg(`${ICONS}/x.svg`).size(size).flex_none().text_color(t.blocked);
   return svg(`${ICONS}/clock.svg`).size(size).flex_none().text_color(t.dim);
