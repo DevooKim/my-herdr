@@ -1,4 +1,4 @@
-// Workspace spaces: stable colored avatars, worktrees under their checkout,
+// Workspace spaces: stable color marks, worktrees under their checkout,
 // grouped by machine when more than one is known. After a space's name, the repo
 // its first terminal is in now, only where unusual: branch, ahead/behind.
 // 스페이스마다 접을 수 있고, 펼치면 그 안의 에이전트와 터미널을 파일 트리처럼 보여 준다.
@@ -67,7 +67,7 @@ function toggleFold(key, id, now) {
 }
 
 // 트리 안내선 한 칸. 세로선은 위 단계 줄의 아이콘 가운데를 지나야 한다.
-//   첫 칸: 스페이스 아바타 가운데(줄 왼쪽에서 17px) 아래를 지난다.
+//   첫 칸: 스페이스 색 표시 가운데(줄 왼쪽에서 17~18px) 아래를 지난다. 1px 선의 가운데와 맞도록 색 표시는 홀수 너비로 둔다.
 //   다음 칸부터: pane 줄의 아이콘이 칸 끝에서 16px 오른쪽에 있으므로(테두리·여백 포함), 칸 너비를 그만큼 넓혀
 //   세로선이 바로 위 pane 아이콘 가운데 아래로 오게 한다.
 //   "pipe": 위아래로 이어짐  "tee": 이어지면서 오른쪽으로 갈라짐  "elbow": 여기서 끝나며 오른쪽으로 꺾임  "blank": 빈칸
@@ -98,17 +98,9 @@ async function both(a, b) {
   return done.map((d) => d.value);
 }
 
-// What a stored color name looks like on an avatar (the same in every mod
-// that draws space avatars): one strong color per hue, light and dark alike.
+// What a stored color name looks like on a space mark (the same in every mod
+// that draws space marks): one strong color per hue, light and dark alike.
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
-
-// Keep the whole leading emoji in the avatar (same rule in spaces and picker).
-// Newer pictographs such as 🖥 may be drawn as emoji without VS16. A trailing
-// selector, modifier or joiner can signal that we matched only part of a glyph.
-const EMOJI = /^(?:[#*0-9]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|(?:\p{Emoji_Presentation}|(?=[\u{1F000}-\u{1FFFF}])\p{Extended_Pictographic}|\p{Extended_Pictographic}(?=\uFE0F)|\p{Emoji_Modifier_Base}(?=\p{Emoji_Modifier}))\uFE0F?[\p{Emoji_Modifier}\u{E0020}-\u{E007F}]*(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)(?![\p{Grapheme_Extend}\p{Emoji_Modifier}\u200D])/u;
-function spaceAvatar(name) {
-  return EMOJI.exec(name)?.[0] ?? ([...name][0]?.toUpperCase() ?? "?");
-}
 
 // A space speaks up only when something in it needs you.
 export function glyph(status) {
@@ -592,7 +584,7 @@ export default class Spaces extends View {
           .items_center()
           .when(Boolean(tree), el => el.child(guides([], tree === "└─", rowHeight({ tree }), t.dim).ml(2)))
           .when(Boolean(tree), el => el.child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
-          .when(!tree, el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(spaceAvatar(w.name))))
+          .when(!tree, el => el.child(h_flex().w(18).h(18).flex_none().items_center().child(div().ml(4).size(11).rounded(3).bg(fill))))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(t.foreground).child(w.name))
           .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
           .when(spaceFolded(w) && Boolean(w.status) && w.status !== "idle", el => el.child(this.agentStatus(t, { status: w.status })))
@@ -684,7 +676,7 @@ export default class Spaces extends View {
     return h_flex()
       .id(`agent-${a.address}`)
       .h(26)
-      // 안내선 세로줄이 스페이스 아바타 가운데에 오도록 맞춘 여백
+      // 안내선 세로줄이 스페이스 색 표시 가운데에 오도록 맞춘 여백
       .pl(10)
       .gap(2)
       .flex_none()
