@@ -328,6 +328,16 @@ export default class Cast extends View {
       .children(fixed ? items : [v_flex().children(items)]);
   }
 
+  // 앞뒤 스페이스의 머리 줄로 옮긴다. 탭 줄에서 왼쪽을 누르면 그 탭이 속한 스페이스로 간다.
+  // 끝에 닿으면 반대쪽 끝으로 돈다.
+  jumpSpace(dir) {
+    const heads = this.rows.map((r, i) => (r.kind === "head" ? i : -1)).filter((i) => i >= 0);
+    if (!heads.length) return;
+    this.at = dir > 0
+      ? heads.find((i) => i > this.at) ?? heads[0]
+      : heads.findLast((i) => i < this.at) ?? heads[heads.length - 1];
+  }
+
   onKey(e, cx) {
     const k = e.keystroke;
     if (k === "escape") {
@@ -336,6 +346,7 @@ export default class Cast extends View {
     } else if (k === "ctrl-c") this.dismiss();
     else if (k === "down" || k === "ctrl-n" || k === "ctrl-j") this.move(1);
     else if (k === "up" || k === "ctrl-p" || k === "ctrl-k") this.move(-1);
+    else if (k === "left" || k === "right") this.jumpSpace(k === "right" ? 1 : -1);
     else if (k === "pagedown") this.move(PAGE);
     else if (k === "pageup") this.move(-PAGE);
     else return;
@@ -380,7 +391,7 @@ export default class Cast extends View {
         ? this.list(t, rows)
         : div().px(16).py(14).text_size(13).text_color(t.muted).child(this.text ? `Nothing matches "${this.text}".` : "Nothing here."))
       .child(h_flex().px(4).gap(16).text_size(11).text_color(t.muted)
-        .child(div().flex_1().min_w(0).truncate().child("↵ go   ↑↓ move"))
+        .child(div().flex_1().min_w(0).truncate().child("↵ go   ↑↓ move   ←→ space"))
         .child(div().flex_none().child("Esc clear · close")));
   }
 }
