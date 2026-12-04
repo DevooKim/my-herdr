@@ -1,17 +1,17 @@
 // 사이드바의 에이전트 사용량 카드. 에이전트마다 원형 게이지 하나를 그린다.
 // 바깥 원은 주간 한도, 안쪽 원은 5시간 한도의 남은 비율이다. 한도가 하나뿐이면 원도 하나다.
-// 카드에 포인터를 올리면 사용량 패널이 뜨고, 누르면 같은 패널이 popup으로 고정된다.
+// 카드를 누르면 사용량 popup이 열리고, 다시 누르면 닫힌다.
 
 import { div, PathBuilder } from "gpui-kit";
-import { v_flex, h_flex, HoverCard } from "gpui-base";
+import { v_flex, h_flex } from "gpui-base";
 import { shared, layout, settings, openOverlay, closeOverlay } from "herdr";
-import { panel, heightOf, logo, WIDTH } from "./panel.js";
+import { heightOf, logo, WIDTH } from "./panel.js";
 
 // 사용량 popup이 올려 두는 { open, closedAt }. open은 열려 있는 popup의 id다.
 // 카드 밖을 누른 것으로 보고 Herdr가 popup을 먼저 닫을 수 있어, 닫힌 시각으로 같은 누름에 다시 열리지 않게 한다.
 export const POPUP_KEY = "agent-usage.popup";
 const REOPEN_GUARD_MS = 400;
-const GAP = 6; // 카드와 패널 사이 간격
+const GAP = 6; // 카드와 popup 사이 간격
 
 const SIDE_PAD = 8;
 const CARD_BELOW = 8;
@@ -102,7 +102,7 @@ function toggle(view, providers) {
 }
 
 // `view`: 카드를 그리는 View. 누른 자리와 그때 열려 있던 popup을 여기에 적어 둔다.
-export function card(t, view, providers, at) {
+export function card(t, view, providers) {
   const open = shared(POPUP_KEY)?.open ?? null;
   const collapsed = narrow();
   const shown = providers.filter((p) => p.rows.length);
@@ -118,11 +118,5 @@ export function card(t, view, providers, at) {
     .on_click(() => toggle(view, providers))
     .children(rings)
     .when(!shown.length, (el) => el.child(div().text_size(11.5).text_color(t.dim).child(collapsed ? "–" : "사용량 없음")));
-  // popup이 열려 있으면 같은 내용의 hover 카드를 겹쳐 띄우지 않는다.
-  const body = open
-    ? box
-    : HoverCard.new("usage-hover").anchor("bottom_left").open_delay(200).close_delay(100)
-      .trigger(box)
-      .content(div().pb(GAP).child(panel(t, providers, false, null, null, at)));
-  return v_flex().size_full().bg(t.chrome).pb(CARD_BELOW).px(collapsed ? 0 : SIDE_PAD).child(body);
+  return v_flex().size_full().bg(t.chrome).pb(CARD_BELOW).px(collapsed ? 0 : SIDE_PAD).child(box);
 }

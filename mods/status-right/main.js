@@ -168,7 +168,7 @@ export default class StatusRight extends View {
   render() {
     const t = theme();
     if (this.view === "jk-panel") return jkPanel(t);
-    if (this.view === "card") return card(t, this, shared(KEY) ?? [], shared(AT_KEY) ?? null);
+    if (this.view === "card") return card(t, this, shared(KEY) ?? []);
     if (this.view === "usage") {
       const toggle = (id, cx) => {
         setShared(CHIP_KEY, { ...CHIP_DEFAULT, ...(shared(CHIP_KEY) ?? {}), [id]: !inChip(id) });
