@@ -11,6 +11,8 @@ const REOPEN_GUARD_MS = 400;
 const KEY_CHIPS = [
   { keys: "tab", label: "Tab", glyph: "⇥" },
   { keys: "enter", label: "Enter", glyph: "⏎" },
+  { keys: "backspace", label: "Backspace", glyph: "⌫" },
+  { keys: "escape", label: "Esc", glyph: "⎋" },
 ];
 // 창이 최소화되거나 가려져 화면에 없으면 주기 작업을 건너뛴다. 다시 보이면 다음 주기에 이어서 읽는다.
 const shown = () => window()?.visible !== false;
