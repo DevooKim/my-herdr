@@ -14,7 +14,10 @@
           "id": "brand",
           "type": "block",
           "content": {
-            "mod": "my-workspace-chrome"
+            "mod": "agent-usage",
+            "props": {
+              "slot": "top"
+            }
           },
           "size": {
             "px": 38

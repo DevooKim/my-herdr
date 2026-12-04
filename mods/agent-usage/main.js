@@ -1,11 +1,13 @@
 // 사이드바의 에이전트 사용량 카드. 에이전트마다 원형 게이지 하나를 그린다.
+// props.slot이 "top"인 copy는 사이드바 맨 위 줄에 들어간다. 사이드바가 rail로 접히면 그 줄은 창 버튼이 차지하므로
+// 게이지를 그리지 않고, 대신 아래 RAIL_ID 블록의 copy를 보이게 한다.
 // 바깥 원은 주간 한도, 안쪽 원은 5시간 한도의 남은 비율이다. 한도가 하나뿐이면 원도 하나다.
 // 카드에 포인터를 올리면 세부 사항이 뜨고, 누르면 같은 내용이 popup으로 고정된다.
 // 사용량은 직접 읽지 않고 status-right가 shared "agent-usage"에 올려 둔 값을 쓴다.
 
 import { View, div, svg, image, PathBuilder } from "gpui-kit";
 import { v_flex, h_flex, HoverCard } from "gpui-base";
-import { theme, props, shared, setShared, layout, settings, openOverlay, closeOverlay, checking, window as appWindow } from "herdr";
+import { theme, props, shared, setShared, layout, settings, run, openOverlay, closeOverlay, checking, window as appWindow } from "herdr";
 
 const KEY = "agent-usage";
 const AT_KEY = "agent-usage.at";
@@ -22,6 +24,13 @@ const CARD_TOP = 8;
 const CARD_H = 52;
 const RING = 36;
 const RAIL_RING = 20;
+const RAIL_ID = "usage";
+const TOP_CARD_H = 28;
+const TOP_RING = 26;
+const TOP_BORDER = 2;
+// 맨 위 줄에서 카드 아래로 남는 높이: 블록 38px에서 카드가 세로 가운데에 놓일 때의 여백 4px과 아래 테두리.
+const TOP_BELOW = 4 + TOP_BORDER;
+const TRAFFIC_LIGHTS_W = 76;
 const STROKE = 2;
 
 // 세부 사항은 카드 바로 아래에 카드와 같은 너비로 뜬다. 카드 너비를 알 수 없을 때만 이 값을 쓴다.
@@ -53,6 +62,12 @@ function find(node, id) {
 const sidebarWidth = () => find(layout(), "sidebar")?.size?.px ?? null;
 const narrow = () => (sidebarWidth() ?? Infinity) < 160;
 const zoom = () => Number(settings().zoom) || 1;
+
+function syncRail(collapsed) {
+  if (checking()) return;
+  const rail = find(layout(), RAIL_ID);
+  if (rail && Boolean(rail.hidden) === collapsed) run(collapsed ? "layout.show" : "layout.hide", { id: RAIL_ID });
+}
 
 const remaining = (r) => (r.used === null ? null : Math.max(0, 100 - r.used));
 
@@ -117,11 +132,11 @@ function ringRows(p) {
   return main.length ? main : p.rows.slice(0, 1);
 }
 
-function ring(t, p, size, withLogo) {
+function ring(t, p, size, logoSize) {
   const outerR = size / 2 - STROKE / 2;
   return div().relative().size(size).flex_none().flex().items_center().justify_center()
     .children(ringRows(p).flatMap((r, i) => circle(t, size, outerR - i * (STROKE + 2), r)))
-    .when(withLogo, (el) => el.child(logo(t, p, 12)));
+    .when(logoSize > 0, (el) => el.child(logo(t, p, logoSize)));
 }
 
 // ---- 세부 사항 --------------------------------------------------------------
@@ -153,7 +168,7 @@ function limitRow(t, r, BAR_W) {
 function section(t, p, barW) {
   return v_flex().h(sectionHeight(p)).flex_none().py(SECTION_PAD)
     .child(h_flex().h(SECTION_HEAD).gap(8).items_center()
-      .child(ring(t, p, 24, false))
+      .child(ring(t, p, 24, 0))
       .child(logo(t, p, 14))
       .child(div().text_size(13.5).font_semibold().text_color(t.foreground).child(p.name))
       .when(Boolean(p.plan), (el) => el.child(div().text_size(11.5).text_color(BRAND[p.id] ?? t.muted).child(String(p.plan))))
@@ -213,7 +228,7 @@ export default class AgentUsage extends View {
       width,
       height: detailHeight(providers),
       props: { width },
-      ...(p ? { at: { x: Math.max(8, p.left), y: p.top + (CARD_TOP + CARD_H) * zoom() + GAP } } : {}),
+      ...(p ? { at: { x: Math.max(8, p.left), y: p.bottom + GAP } } : {}),
     });
   }
 
@@ -225,25 +240,46 @@ export default class AgentUsage extends View {
 
     shared(POPUP_KEY);
     const collapsed = narrow();
+    const top = props()?.slot === "top";
+    const bar = h_flex().size_full().bg(t.chrome).border_b(TOP_BORDER).border_color(t.border);
+    if (top) {
+      syncRail(collapsed);
+      if (collapsed) return bar;
+    }
     const width = collapsed || !sidebarWidth() ? WIDTH : sidebarWidth() - SIDE_PAD * 2;
     const shown = providers.filter((p) => p.rows.length);
-    const card = (collapsed ? v_flex().gap(4).justify_center() : h_flex().justify_around().border_2().border_color(t.border).rounded(10))
-      .id("usage-card").w_full().h(CARD_H).items_center().cursor_pointer()
+    const shape = top
+      ? h_flex().h(TOP_CARD_H).px(6).gap(10).rounded(8)
+      : (collapsed ? v_flex().gap(4).justify_center() : h_flex().justify_around().border_2().border_color(t.border).rounded(10)).w_full().h(CARD_H);
+    const rings = top
+      ? shown.map((p) => ring(t, p, TOP_RING, 10))
+      : collapsed ? shown.slice(0, 2).map((p) => ring(t, p, RAIL_RING, 0)) : shown.map((p) => ring(t, p, RING, 12));
+    const card = shape.id("usage-card").items_center().cursor_pointer()
       .hover((s) => s.bg(t.hover))
-      // 클릭 이벤트에는 위치가 없어 mouse down에서 카드의 왼쪽 위 좌표를 받아 둔다.
-      .on_mouse_down("left", (e) => {
+      // 클릭 이벤트에는 위치가 없어 mouse down에서 popup이 뜰 자리를 받아 둔다.
+      .on_mouse_down("left", (e, cx) => {
+        // 맨 위 줄은 창을 끄는 영역이라, 누름을 여기서 멈춰야 카드 클릭이 된다.
+        if (top) cx.stop_propagation();
         this.wasOpen = popupState.open;
-        this.pressed = { left: e.position.x - (e.local_position?.x ?? 0), top: e.position.y - (e.local_position?.y ?? 0) - CARD_TOP * zoom() };
+        const cardLeft = e.position.x - (e.local_position?.x ?? 0);
+        const cardTop = e.position.y - (e.local_position?.y ?? 0);
+        this.pressed = top
+          ? { left: SIDE_PAD * zoom(), bottom: cardTop + (TOP_CARD_H + TOP_BELOW) * zoom() }
+          : { left: cardLeft, bottom: cardTop + CARD_H * zoom() };
       })
       .on_click(() => this.toggle(providers, width))
-      .children(collapsed ? shown.slice(0, 2).map((p) => ring(t, p, RAIL_RING, false)) : shown.map((p) => ring(t, p, RING, true)))
+      .children(rings)
       .when(!shown.length, (el) => el.child(div().text_size(11.5).text_color(t.dim).child(collapsed ? "–" : "사용량 없음")));
     // popup이 고정돼 있으면 같은 내용의 hover 카드를 겹쳐 띄우지 않는다.
     const body = popupState.open
       ? card
       : HoverCard.new("usage-hover").anchor("top_left").open_delay(200).close_delay(100)
         .trigger(card)
-        .content(div().pt(GAP).child(detail(t, providers, at, width)));
+        .content(div().pt(GAP + (top ? TOP_BELOW : 0)).child(detail(t, providers, at, width)));
+    if (top) {
+      const mac = appWindow()?.platform === "macos" && !appWindow()?.fullscreen;
+      return bar.pl(mac ? TRAFFIC_LIGHTS_W : 14).pr(10).items_center().child(body);
+    }
     return v_flex().size_full().bg(t.chrome).pt(CARD_TOP).px(collapsed ? 0 : SIDE_PAD).child(body);
   }
 }

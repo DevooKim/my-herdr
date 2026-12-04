@@ -14,9 +14,9 @@
           "id": "brand",
           "type": "block",
           "content": {
-            "mod": "my-workspace-chrome",
+            "mod": "agent-usage",
             "props": {
-              "icon": "frame/welcome/herdr.png"
+              "slot": "top"
             }
           },
           "size": {
