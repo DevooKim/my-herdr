@@ -9,6 +9,11 @@ const INPUT_POLL_MS = 700;
 const GIT_POLL_MS = 3000;
 const POPUP_GAP = 6; // 브랜치 팝업과 푸터 위쪽 경계 사이 간격
 const REOPEN_GUARD_MS = 400;
+// 포커스된 터미널에 키 하나를 보내는 칩. keys는 keys.json 문법이다.
+const KEY_CHIPS = [
+  { keys: "tab", label: "Tab", glyph: "⇥" },
+  { keys: "enter", label: "Enter", glyph: "⏎" },
+];
 // 창이 최소화되거나 가려져 화면에 없으면 주기 작업을 건너뛴다. 다시 보이면 다음 주기에 이어서 읽는다.
 const shown = () => window()?.visible !== false;
 
@@ -108,6 +113,18 @@ export default class WorkspaceStatus extends View {
     // 포커스가 다른 폴더로 옮겨 가면 다음 주기를 기다리지 않고 바로 읽는다.
     if (!checking() && this.target() !== this.cwd) this.refreshGit(cx);
     const g = this.cwd ? this.git : null;
+    // 칩을 누르면 포커스가 푸터로 옮겨 갈 수 있어, 누른 순간 포커스돼 있던 터미널에 보내고 포커스를 돌려준다.
+    const keyChip = (k) => h_flex().id(`key-chip-${k.keys}`).h_full().px(6).gap(5).items_center().rounded(5).cursor_pointer()
+      .text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground)).active((s) => s.bg(t.selected))
+      .on_mouse_down("left", () => { this.keyTarget = focused()?.terminal ?? null; })
+      .on_click(() => {
+        const terminal = this.keyTarget;
+        if (!terminal) return;
+        run("terminal.send_key", { keys: k.keys, terminal });
+        run("pane.focus", { terminal });
+      })
+      .child(div().text_color(t.dim).child(k.glyph))
+      .child(k.label);
     return h_flex().size_full().px(8).gap(14).items_center().bg(t.chrome).border_t(2).border_color(t.border).text_size(11.8)
       .when(Boolean(g?.branch), el => el.child(h_flex().id("branch-chip").h_full().px(6).gap(6).items_center().rounded(5).cursor_pointer()
         .text_color(t.muted).hover((s) => s.bg(t.hover))
@@ -130,6 +147,7 @@ export default class WorkspaceStatus extends View {
         .on_click(() => run("snippet.toggle"))
         .child(svg("mods/snippet/snippet.svg").size(13))
         .child("Snippet")))
+      .when(props()?.keys !== false, el => el.child(h_flex().h_full().gap(2).items_center().children(KEY_CHIPS.map(keyChip))))
       .when(Boolean(this.input), el => el.child(div().text_color(t.foreground).child(this.input)));
   }
 }
