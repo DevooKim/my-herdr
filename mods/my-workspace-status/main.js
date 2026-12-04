@@ -3,8 +3,6 @@ import { h_flex } from "gpui-base";
 import { theme, exec, checking, panes, spaces, props, settings, openOverlay, closeOverlay, focused, setShared, run, window } from "herdr";
 import { BranchesPopup, WIDTH, HEIGHT, branchesState } from "./branches.js";
 
-// macOS가 입력 소스 전환을 mod에 알려주지 않으므로 짧은 간격으로 읽는다.
-const INPUT_POLL_MS = 700;
 // 파일 수정은 알림이 없어 git 상태도 주기적으로 다시 읽는다.
 const GIT_POLL_MS = 3000;
 const POPUP_GAP = 6; // 브랜치 팝업과 푸터 위쪽 경계 사이 간격
@@ -16,12 +14,6 @@ const KEY_CHIPS = [
 ];
 // 창이 최소화되거나 가려져 화면에 없으면 주기 작업을 건너뛴다. 다시 보이면 다음 주기에 이어서 읽는다.
 const shown = () => window()?.visible !== false;
-
-async function readInputSource() {
-  const r = await exec("defaults", ["read", "com.apple.HIToolbox", "AppleSelectedInputSources"], { timeout: 2000 }).catch(() => null);
-  if (!r || r.code !== 0) return null;
-  return /inputmethod\.Korean/.test(r.stdout) ? "한" : "A";
-}
 
 // 저장소가 아니거나 git이 실패하면 null.
 async function readGit(cwd) {
@@ -45,16 +37,9 @@ export default class WorkspaceStatus extends View {
       this.popup = new BranchesPopup(cx);
       return;
     }
-    this.input = null;
     this.cwd = null;
     this.git = null;
     if (checking()) return;
-    const pollInput = (cx) => shown() && cx.spawn(async (cx) => {
-      const next = await readInputSource();
-      if (next !== this.input) { this.input = next; cx.notify(); }
-    });
-    pollInput(cx);
-    cx.timer.every(INPUT_POLL_MS, pollInput);
     cx.timer.every(GIT_POLL_MS, (cx) => { if (shown()) this.refreshGit(cx); });
   }
 
@@ -138,7 +123,7 @@ export default class WorkspaceStatus extends View {
         .when(g.ahead > 0, el => el.child(div().text_color(t.ansi2).child(`↑${g.ahead}`)))
         .when(g.behind > 0, el => el.child(div().text_color(t.ansi1).child(`↓${g.behind}`)))
         .when(g.changed > 0, el => el.child(div().text_color(t.dim).child(`±${g.changed}`)))))
-      .when(props()?.snippet !== false, el => el.child(h_flex().id("snippet-chip").h_full().px(6).gap(6).items_center().rounded(5).cursor_pointer()
+      .when(props()?.snippet !== false, el => el.child(h_flex().id("snippet-chip").h_full().flex_none().px(6).gap(6).items_center().rounded(5).cursor_pointer()
         .text_color(t.muted).hover((s) => s.bg(t.hover))
         // 목록 팝업은 snippet mod가 연다. 팝업 위치와 보낼 터미널은 누른 순간의 값으로 넘긴다.
         .on_mouse_down("left", (e) => {
@@ -147,7 +132,6 @@ export default class WorkspaceStatus extends View {
         .on_click(() => run("snippet.toggle"))
         .child(svg("mods/snippet/snippet.svg").size(13))
         .child("Snippet")))
-      .when(props()?.keys !== false, el => el.child(h_flex().h_full().gap(2).items_center().children(KEY_CHIPS.map(keyChip))))
-      .when(Boolean(this.input), el => el.child(div().text_color(t.foreground).child(this.input)));
+      .when(props()?.keys !== false, el => el.child(h_flex().h_full().flex_none().gap(2).items_center().children(KEY_CHIPS.map(keyChip))));
   }
 }
