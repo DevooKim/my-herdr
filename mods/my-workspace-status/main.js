@@ -7,11 +7,14 @@ import { BranchesPopup, WIDTH, HEIGHT, branchesState } from "./branches.js";
 const GIT_POLL_MS = 3000;
 const POPUP_GAP = 6; // 브랜치 팝업과 푸터 위쪽 경계 사이 간격
 const REOPEN_GUARD_MS = 400;
+// repeat인 칩은 누르고 있으면 HOLD_MS 뒤부터 REPEAT_MS마다 키를 다시 보낸다.
+const HOLD_MS = 400;
+const REPEAT_MS = 60;
 // 포커스된 터미널에 키 하나를 보내는 칩. keys는 keys.json 문법이다.
 const KEY_CHIPS = [
   { keys: "tab", label: "Tab", glyph: "⇥" },
   { keys: "enter", label: "Enter", glyph: "⏎" },
-  { keys: "backspace", label: "Backspace", glyph: "⌫" },
+  { keys: "backspace", label: "Backspace", glyph: "⌫", repeat: true },
   { keys: "escape", label: "Esc", glyph: "⎋" },
 ];
 // 창이 최소화되거나 가려져 화면에 없으면 주기 작업을 건너뛴다. 다시 보이면 다음 주기에 이어서 읽는다.
@@ -47,6 +50,24 @@ export default class WorkspaceStatus extends View {
 
   close() {
     this.popup?.closed();
+    this.stopHold();
+  }
+
+  startHold(keys, cx) {
+    this.stopHold();
+    const terminal = this.keyTarget;
+    if (!terminal) return;
+    this.hold = cx.timer.after(HOLD_MS, (cx) => {
+      this.held = true;
+      const send = () => run("terminal.send_key", { keys, terminal });
+      send();
+      this.hold = cx.timer.every(REPEAT_MS, send);
+    });
+  }
+
+  stopHold() {
+    this.hold?.cancel();
+    this.hold = null;
   }
 
   // 원격 머신의 space는 이 컴퓨터에서 git을 돌릴 수 없으므로 표시하지 않는다.
@@ -103,13 +124,26 @@ export default class WorkspaceStatus extends View {
     // 칩을 누르면 포커스가 푸터로 옮겨 갈 수 있어, 누른 순간 포커스돼 있던 터미널에 보내고 포커스를 돌려준다.
     const keyChip = (k) => h_flex().id(`key-chip-${k.keys}`).h_full().px(6).gap(5).items_center().rounded(5).cursor_pointer()
       .text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground)).active((s) => s.bg(t.selected))
-      .on_mouse_down("left", () => { this.keyTarget = focused()?.terminal ?? null; })
+      .on_mouse_down("left", (_e, cx) => {
+        this.keyTarget = focused()?.terminal ?? null;
+        this.held = false;
+        if (k.repeat) this.startHold(k.keys, cx);
+      })
       .on_click(() => {
         const terminal = this.keyTarget;
-        if (!terminal) return;
+        // 길게 눌러 이미 보낸 뒤라면 뗄 때 한 번 더 보내지 않는다.
+        if (!terminal || this.held) return;
         run("terminal.send_key", { keys: k.keys, terminal });
         run("pane.focus", { terminal });
       })
+      // 누른 채 칩 밖으로 나가서 떼어도 반복을 멈추고 포커스를 돌려준다.
+      .when(Boolean(k.repeat), (el) => el
+        .on_window_mouse_up("left", () => {
+          this.stopHold();
+          if (this.held && this.keyTarget) run("pane.focus", { terminal: this.keyTarget });
+        })
+        // 창 밖에서 떼면 release 이벤트가 오지 않는다.
+        .on_window_mouse_move((e) => { if (this.hold && e.pressed_button !== "left") this.stopHold(); }))
       .child(div().text_color(t.dim).child(k.glyph))
       .child(k.label);
     return h_flex().size_full().px(8).gap(14).items_center().bg(t.chrome).border_t(2).border_color(t.border).text_size(11.8)
