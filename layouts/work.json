@@ -22,6 +22,17 @@
           "window_drag": true
         },
         {
+          "id": "usage",
+          "type": "block",
+          "content": {
+            "mod": "agent-usage"
+          },
+          "size": {
+            "px": 60
+          },
+          "resizable": false
+        },
+        {
           "id": "sidebar-lists",
           "type": "column",
           "children": [
