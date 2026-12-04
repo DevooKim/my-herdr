@@ -1,5 +1,5 @@
 // 사이드바의 에이전트 사용량 카드. 에이전트마다 원형 게이지 하나를 그린다.
-// 바깥 원은 5시간 한도, 안쪽 원은 주간 한도의 남은 비율이다.
+// 바깥 원은 주간 한도, 안쪽 원은 5시간 한도의 남은 비율이다. 한도가 하나뿐이면 원도 하나다.
 // 카드에 포인터를 올리면 세부 사항이 뜨고, 누르면 같은 내용이 popup으로 고정된다.
 // 사용량은 직접 읽지 않고 status-right가 shared "agent-usage"에 올려 둔 값을 쓴다.
 
@@ -111,14 +111,16 @@ function circle(t, size, radius, r) {
   return rest ? [track, painted(arc(size, radius, rest / 100, STROKE), level(t, r))] : [track];
 }
 
-const mainRows = (p) => ["short", "week"].map((key) => p.rows.find((r) => r.key === key) ?? null);
+// 원은 에이전트가 가진 한도만큼만 바깥쪽부터 그린다. 주간·5시간이 있으면 그 둘을, 없으면 첫 한도 하나를 쓴다.
+function ringRows(p) {
+  const main = ["week", "short"].map((key) => p.rows.find((r) => r.key === key)).filter(Boolean);
+  return main.length ? main : p.rows.slice(0, 1);
+}
 
 function ring(t, p, size, withLogo) {
-  const [outer, inner] = mainRows(p);
   const outerR = size / 2 - STROKE / 2;
   return div().relative().size(size).flex_none().flex().items_center().justify_center()
-    .children(circle(t, size, outerR, outer ?? p.rows[0] ?? null))
-    .children(circle(t, size, outerR - STROKE - 2, inner))
+    .children(ringRows(p).flatMap((r, i) => circle(t, size, outerR - i * (STROKE + 2), r)))
     .when(withLogo, (el) => el.child(logo(t, p, 12)));
 }
 
