@@ -1,11 +1,13 @@
 // 브랜치 칩을 누르면 뜨는 로컬 브랜치 팝업. 입력으로 거르고 ↑/↓·Enter나 클릭으로 checkout 한다.
+// Sync 버튼은 현재 브랜치를 upstream에서 pull 한 뒤 push 한다.
 
-import { div } from "gpui-kit";
+import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
 import { theme, exec, props, closeOverlay, notify } from "herdr";
 
 export const WIDTH = 360;
 export const HEIGHT = 380;
+const SYNC_TIMEOUT_MS = 60_000;
 
 async function readBranches(cwd) {
   const r = await exec("git", ["for-each-ref", "refs/heads", "--sort=-committerdate", "--format=%(HEAD)%09%(refname:short)%09%(committerdate:relative)"], { cwd, timeout: 5000 });
@@ -28,6 +30,7 @@ export class BranchesPopup {
     this.branches = null;
     this.error = null;
     this.busy = null;
+    this.syncing = false;
     this.at = 0;
     this.scroll = ScrollHandle.new();
     this.handle = cx.focus_handle();
@@ -35,12 +38,39 @@ export class BranchesPopup {
     this.input.on("change", (_e, cx) => { this.at = 0; this.scroll.scroll_to_item(0); cx.notify(); });
     this.input.on("submit", (_e, cx) => this.checkout(this.rows()[this.at], cx));
     this.input.focus();
+    this.load(cx);
+  }
+
+  load(cx) {
     cx.spawn(async (cx) => {
       try {
         this.branches = await readBranches(this.cwd);
       } catch (e) {
         this.error = String(e.message ?? e);
       }
+      cx.notify();
+    });
+  }
+
+  // 로컬과 upstream이 갈라져 있으면 merge나 rebase를 대신 고르지 않고 pull에서 멈춘다.
+  sync(cx) {
+    if (this.syncing || this.busy) return;
+    this.syncing = true;
+    this.error = null;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      const git = (args) => exec("git", args, { cwd: this.cwd, timeout: SYNC_TIMEOUT_MS }).catch((e) => ({ code: 1, stdout: "", stderr: String(e.message ?? e) }));
+      let failed = null;
+      for (const [step, args] of [["pull", ["pull", "--ff-only"]], ["push", ["push"]]]) {
+        const r = await git(args);
+        if (r.code === 0) continue;
+        failed = `${step} 실패\n${(r.stderr || r.stdout).trim() || `code ${r.code}`}`;
+        break;
+      }
+      this.syncing = false;
+      if (failed) this.error = failed;
+      else notify({ title: "브랜치를 동기화했습니다.", level: "info", timeout: 3000 });
+      this.load(cx);
       cx.notify();
     });
   }
@@ -60,7 +90,7 @@ export class BranchesPopup {
   }
 
   checkout(b, cx) {
-    if (!b || this.busy) return;
+    if (!b || this.busy || this.syncing) return;
     if (b.current) return this.close();
     this.busy = b.name;
     this.error = null;
@@ -105,7 +135,13 @@ export class BranchesPopup {
         cx.stop_propagation();
         cx.notify();
       })
-      .child(Input.new(this.input).h(30).px(8).flex_none().rounded(6).border_1().border_color(t.input).bg(t.background).text_color(t.foreground))
+      .child(h_flex().flex_none().gap(6).items_center()
+        .child(Input.new(this.input).h(30).px(8).flex_1().min_w(0).rounded(6).border_1().border_color(t.input).bg(t.background).text_color(t.foreground))
+        .child(h_flex().id("branch-sync").h(30).px(10).gap(6).flex_none().items_center().rounded(6).border_1().border_color(t.border)
+          .text_color(this.syncing ? t.dim : t.muted)
+          .when(!this.syncing, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => this.sync(cx)))
+          .when(this.syncing, (el) => el.child(svg("mods/my-workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(1200)))
+          .child(this.syncing ? "Sync 중…" : "Sync")))
       .when(Boolean(this.error), (el) => el.child(div().flex_none().max_h(120).overflow_y_scrollbar().px(10).py(6).rounded(6).bg(t.surface).text_size(11.5).text_color(t.blocked).child(this.error)))
       .child(v_flex().id("branch-list").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.scroll)
         .when(this.branches === null && !this.error, (el) => el.child(empty("브랜치 읽는 중…")))
