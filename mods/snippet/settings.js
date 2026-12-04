@@ -1,4 +1,5 @@
 // 스니펫을 추가·수정·삭제하고 순서를 바꾸는 dialog. 이름·내용은 저장 버튼을 눌러야 저장되고, 순서와 삭제는 바로 반영된다.
+// 순서는 왼쪽 목록의 줄을 끌어 옮기거나 ↑/↓ 버튼으로 바꾼다.
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui-base";
@@ -9,6 +10,7 @@ export const SETTINGS_WIDTH = 680;
 export const SETTINGS_HEIGHT = 460;
 // 내용칸은 높이를 직접 줘야 여러 줄로 그려진다. 머리줄·여백·이름칸·라벨·버튼줄을 뺀 높이다.
 const TEXT_H = 250;
+const DRAG_START_PX = 4;
 
 // 아직 저장하지 않은 새 스니펫을 고른 상태.
 const NEW = "new";
@@ -19,6 +21,8 @@ export class SettingsDialog {
   constructor(_cx) {
     this.selected = items()[0]?.id ?? null;
     this.focus = null;
+    // 누른 줄과 놓을 자리: { id, startX, startY, active, slot }. slot은 그 번호의 줄 앞이고, 목록 밖이면 null이다.
+    this.drag = null;
     this.name = InputState.new({ placeholder: "스니펫 이름" });
     this.text = TextareaState.new({ placeholder: "터미널에 보낼 텍스트" });
     this.name.on("change", (_e, cx) => cx.notify());
@@ -108,6 +112,15 @@ export class SettingsDialog {
     saveItems(list);
   }
 
+  drop(d) {
+    const list = [...items()];
+    const from = list.findIndex((s) => s.id === d.id);
+    if (from < 0 || d.slot === null || d.slot === from || d.slot === from + 1) return;
+    const [moved] = list.splice(from, 1);
+    list.splice(d.slot > from ? d.slot - 1 : d.slot, 0, moved);
+    saveItems(list);
+  }
+
   render() {
     const t = theme();
     const list = items();
@@ -131,12 +144,50 @@ export class SettingsDialog {
       .child(div().flex_1())
       .child(iconButton("set-close", div().text_size(15).child("✕"), close));
 
-    const row = (s) => {
+    const drag = this.drag;
+    const from = drag ? list.findIndex((s) => s.id === drag.id) : -1;
+    const dragging = Boolean(drag?.active && from !== -1 && list.length > 1);
+    const dropSlot = dragging && drag.slot !== null && drag.slot !== from && drag.slot !== from + 1 ? drag.slot : null;
+    // slot이 undefined이면 놓을 자리는 그대로 두고 끌기 시작 여부만 본다.
+    const updateDrag = (e, cx, slot) => {
+      const d = this.drag;
+      if (!d || list.length <= 1) return;
+      // 창 밖에서 버튼을 떼면 mouse up이 오지 않는다.
+      if (e.pressed_button !== "left") { this.drag = null; return cx.notify(); }
+      let changed = false;
+      if (!d.active && Math.hypot(e.position.x - d.startX, e.position.y - d.startY) >= DRAG_START_PX) {
+        d.active = true;
+        changed = true;
+      }
+      if (d.active && slot !== undefined && d.slot !== slot) {
+        d.slot = slot;
+        changed = true;
+      }
+      if (changed) cx.notify();
+    };
+
+    const row = (s, i) => {
       const on = s.id === this.selected;
       const title = on && dirty ? `${labelOf(s)} •` : labelOf(s);
-      return h_flex().id(`set-${s.id}`).h(48).flex_none().cursor_pointer()
+      const saved = s.id !== NEW;
+      const dropBefore = saved && dropSlot === i;
+      const dropAfter = saved && dropSlot === list.length && i === list.length - 1;
+      return h_flex().relative().id(`set-${s.id}`).h(48).flex_none().cursor_pointer()
         .when(on, (el) => el.bg(t.selected))
-        .when(!on, (el) => el.hover((st) => st.bg(t.hover)))
+        .when(!on && !dragging, (el) => el.hover((st) => st.bg(t.hover)))
+        .when(dragging && drag.id === s.id, (el) => el.opacity(0.45))
+        .when(dropBefore || dropAfter, (el) => el.child(
+          div().absolute().left(6).right(6).h(2).rounded(1).bg(t.accent)
+            .when(dropBefore, (line) => line.top(0))
+            .when(dropAfter, (line) => line.bottom(0))))
+        .when(saved, (el) => el
+          .on_mouse_down("left", (e, cx) => {
+            cx.stop_propagation();
+            this.drag = { id: s.id, startX: e.position.x, startY: e.position.y, active: false, slot: null };
+          })
+          .on_mouse_move((e, cx) => {
+            if (this.drag) updateDrag(e, cx, e.local_position.y < e.bounds.height / 2 ? i : i + 1);
+          }))
         .on_click((_e, cx) => { this.select(s.id); cx.notify(); })
         .child(div().w(3).h_full().flex_none().when(on, (el) => el.bg(t.accent)))
         .child(v_flex().flex_1().min_w(0).pl(11).pr(12).justify_center().gap(2)
@@ -151,11 +202,28 @@ export class SettingsDialog {
       .child(div().child("새 스니펫"));
 
     const left = v_flex().w(220).flex_none().h_full().bg(t.surface).border_r(2).border_color(t.border)
+      .when(dragging, (el) => el.cursor_grabbing())
+      .on_window_mouse_up("left", (_e, cx) => {
+        const d = this.drag;
+        if (!d) return;
+        this.drag = null;
+        if (d.active) this.drop(d);
+        cx.notify();
+      })
       .child(addRow)
       .child(v_flex().id("set-list").flex_1().min_h(0).overflow_y_scrollbar()
+        .on_window_mouse_move((e, cx) => {
+          if (!this.drag) return;
+          const outX = e.local_position.x < -24 || e.local_position.x > e.bounds.width + 24;
+          const slot = outX ? null : e.local_position.y < 0 ? 0 : e.local_position.y > e.bounds.height ? list.length : undefined;
+          updateDrag(e, cx, slot);
+        })
         .when(!list.length, (el) => el.child(div().px(14).py(12).text_color(t.dim).child("아직 스니펫이 없습니다.")))
         .children(list.map(row))
-        .when(this.selected === NEW, (el) => el.child(row({ id: NEW, name: "새 스니펫", text: this.text.value() }))));
+        .when(this.selected === NEW, (el) => el.child(row({ id: NEW, name: "새 스니펫", text: this.text.value() }, list.length)))
+        .child(div().flex_1().min_h(0).on_mouse_move((e, cx) => {
+          if (this.drag) updateDrag(e, cx, list.length);
+        })));
 
     const field = (key) => (el) => el.rounded(6).border_1().border_color(this.focus === key ? t.accent : t.input).bg(t.background).text_color(t.foreground);
     const label = (text, hint) => h_flex().flex_none().gap(6).items_center()
