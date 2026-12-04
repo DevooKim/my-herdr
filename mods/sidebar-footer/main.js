@@ -1,9 +1,9 @@
 // 왼쪽 사이드바 아래의 푸터. 왼쪽에 사이드바 블록 토글과 mod 창 버튼, 오른쪽 끝에 접기·설정 버튼을 둔다.
-// 사이드바가 좁은 rail로 접히면 접기·설정 버튼만 남긴다.
+// 사이드바가 좁은 rail로 접히면 접기·설정 버튼만 남기고, 앨범 블록도 감춘다.
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, HoverCard } from "gpui-base";
-import { theme, layout, props, run, shared, setShared } from "herdr";
+import { theme, layout, props, run, shared, setShared, checking } from "herdr";
 
 const BLOCKS = [
   { id: "sidebar-album", name: "Album", icon: "mods/album/album.svg" },
@@ -37,6 +37,23 @@ function toggleSidebar() {
   run("layout.resize", { id: "sidebar", px: narrow(root) ? (shared("sidebar.width") ?? 302) : RAIL });
 }
 
+// 접히면서 감춘 앨범만 펼칠 때 되살린다. 사용자가 직접 꺼 둔 앨범은 펼쳐도 꺼진 채로 둔다.
+// album mod도 이 값을 읽어, 접혀 있는 동안에도 앨범이 왼쪽에 놓여 있다고 본다.
+const ALBUM = "sidebar-album";
+const ALBUM_FOLDED = "sidebar.album.folded";
+function syncAlbum(root, collapsed) {
+  if (checking()) return;
+  const album = find(root, ALBUM);
+  if (!album) return;
+  if (collapsed && !album.hidden) {
+    setShared(ALBUM_FOLDED, true);
+    run("layout.hide", { id: ALBUM });
+  } else if (!collapsed && shared(ALBUM_FOLDED)) {
+    setShared(ALBUM_FOLDED, false);
+    if (album.hidden) run("layout.show", { id: ALBUM });
+  }
+}
+
 export default class SidebarFooter extends View {
   render() {
     const t = theme();
@@ -52,6 +69,7 @@ export default class SidebarFooter extends View {
       return HoverCard.new(`footer-tip-${id}`).anchor("bottom_center").open_delay(500).close_delay(0).trigger(trigger).content(tip);
     };
     const collapsed = narrow(root);
+    syncAlbum(root, collapsed);
     const hidden = new Set(props()?.hide ?? []);
     const blocks = BLOCKS.filter((b) => !hidden.has(b.id) && find(root, b.id)).map((b) => button(b, !find(root, b.id).hidden, () => run("layout.toggle", { id: b.id })));
     const openers = OPENERS.filter((o) => !hidden.has(o.id)).map((o) => button(o, false, () => run("mod.open", { name: o.id })));

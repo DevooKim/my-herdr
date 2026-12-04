@@ -1,6 +1,6 @@
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { exec, home, appHome, props, theme, run, nextCommand, watchFolder, checking, pickFolder, layout, window } from "herdr";
+import { exec, home, appHome, props, theme, run, nextCommand, watchFolder, checking, pickFolder, layout, window, shared, setShared } from "herdr";
 
 // 헤더는 my-pane과 같게 테마 background 색의 불투명도만 이 비율로 줄인다.
 const HEADER_OPACITY = 0.1;
@@ -58,19 +58,25 @@ function find(node, id) {
   return null;
 }
 
+// 사이드바가 접혀 있는 동안 sidebar-footer가 왼쪽 앨범을 감추고 이 값을 켠다. 펼치면 다시 보인다.
+const FOLDED = "sidebar.album.folded";
+
 // Where the album shows, read from the layout: the sidebar block, and the side panel stacks.
 function placement() {
   const root = layout();
   const left = find(root, "sidebar-album");
   const panel = find(root, "panel"), top = find(root, "panel-body"), bottom = find(root, "panel-bottom");
   const right = Boolean(panel && !panel.hidden && (top?.active === "album" || (bottom && !bottom.hidden && bottom.active === "album-bottom")));
-  const onLeft = Boolean(left && !left.hidden);
+  const onLeft = Boolean(left && (!left.hidden || shared(FOLDED)));
   return onLeft && right ? "both" : onLeft ? "left" : "right";
 }
 
 function place(where) {
   const root = layout();
-  if (find(root, "sidebar-album")) run(where === "right" ? "layout.hide" : "layout.show", { id: "sidebar-album" });
+  if (find(root, "sidebar-album")) {
+    if (where === "right") { setShared(FOLDED, false); run("layout.hide", { id: "sidebar-album" }); }
+    else if (!shared(FOLDED)) run("layout.show", { id: "sidebar-album" });
+  }
   const panel = find(root, "panel"), top = find(root, "panel-body"), bottom = find(root, "panel-bottom");
   if (where === "left") {
     if (top?.active === "album") run("layout.hide", { id: "panel" });
