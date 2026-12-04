@@ -273,12 +273,12 @@ export default class AgentUsage extends View {
     // popup이 고정돼 있으면 같은 내용의 hover 카드를 겹쳐 띄우지 않는다.
     const body = popupState.open
       ? card
-      : HoverCard.new("usage-hover").anchor("top_left").open_delay(200).close_delay(100)
+      : HoverCard.new("usage-hover").anchor(top ? "top_right" : "top_left").open_delay(200).close_delay(100)
         .trigger(card)
         .content(div().pt(GAP + (top ? TOP_BELOW : 0)).child(detail(t, providers, at, width)));
     if (top) {
       const mac = appWindow()?.platform === "macos" && !appWindow()?.fullscreen;
-      return bar.pl(mac ? TRAFFIC_LIGHTS_W : 14).pr(10).items_center().child(body);
+      return bar.pl(mac ? TRAFFIC_LIGHTS_W : 14).pr(SIDE_PAD).items_center().justify_end().child(body);
     }
     return v_flex().size_full().bg(t.chrome).pt(CARD_TOP).px(collapsed ? 0 : SIDE_PAD).child(body);
   }
