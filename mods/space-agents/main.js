@@ -5,11 +5,10 @@
 // 탭은 줄로 나누지 않는다. 탭의 첫 pane이 한 줄이 되고, 같은 탭의 나머지 pane은 그 아래 한 단계 들여 둔다.
 // Click to switch, right-click for its menu, drag to reorder.
 // 머신 선택 칩은 스페이스 목록 바로 위 줄에 새 스페이스 버튼과 나란히 놓인다. rail로 접히면 세로로 쌓인다.
-// props.slot이 "top"인 copy는 사이드바 맨 위 줄에 들어가 창 버튼 자리만 비워 둔다.
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, InputState, Input } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, agents, terminals, setAgentOrder, knownAgents, checking, props } from "herdr";
+import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, agents, terminals, setAgentOrder, knownAgents, checking } from "herdr";
 
 // Drops what an agent puts before its title: a status glyph or spinner and the separator after it,
 // and Codex's blinking "[ ! ] " / "[ . ] " mark. Stops at an opening bracket or quote.
@@ -121,8 +120,6 @@ export function tone(t, status) {
 
 export default class Spaces extends View {
   init(_props, cx) {
-    this.top = props()?.slot === "top";
-    if (this.top) return;
     this.git = {}; // where() -> { name, branch, ahead, behind, repo, linked }, null: not a repo
     this.checked = {}; // where() -> when it was last looked at
     this.unsure = new Set(); // where()s git couldn't answer for (a machine away)
@@ -748,7 +745,6 @@ export default class Spaces extends View {
   render() {
     const t = theme();
     const collapsed = narrow();
-    if (this.top) return h_flex().size_full().bg(t.chrome).border_b(2).border_color(t.border);
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
     const sp = spaces();
     const ids = new Set(sp.map(p => p.id));

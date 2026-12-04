@@ -14,10 +14,7 @@
           "id": "brand",
           "type": "block",
           "content": {
-            "mod": "space-agents",
-            "props": {
-              "slot": "top"
-            }
+            "mod": "sidebar-banner"
           },
           "size": {
             "px": 38
