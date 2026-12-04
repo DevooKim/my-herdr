@@ -4,10 +4,12 @@
 // 스페이스마다 접을 수 있고, 펼치면 그 안의 에이전트와 터미널을 파일 트리처럼 보여 준다.
 // 탭은 줄로 나누지 않는다. 탭의 첫 pane이 한 줄이 되고, 같은 탭의 나머지 pane은 그 아래 한 단계 들여 둔다.
 // Click to switch, right-click for its menu, drag to reorder.
+// 머신 선택 칩은 스페이스 목록 바로 위 줄에 새 스페이스 버튼과 나란히 놓인다. rail로 접히면 세로로 쌓인다.
+// props.slot이 "top"인 copy는 사이드바 맨 위 줄에 들어가 창 버튼 자리만 비워 둔다.
 
 import { View, div, svg, image } from "gpui-kit";
-import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, agents, terminals, setAgentOrder, knownAgents, checking } from "herdr";
+import { v_flex, h_flex, ScrollHandle, InputState, Input } from "gpui-base";
+import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, agents, terminals, setAgentOrder, knownAgents, checking, props } from "herdr";
 
 // Drops what an agent puts before its title: a status glyph or spinner and the separator after it,
 // and Codex's blinking "[ ! ] " / "[ . ] " mark. Stops at an opening bracket or quote.
@@ -38,6 +40,12 @@ function place(s, ps) {
 }
 const rowHeight = ({ tree }) => (tree ? 28 : 30);
 const RAIL_CELL = 32;
+// 목록에 보여 줄 머신. null은 이 컴퓨터다.
+const SELECTED = "machines.selected";
+// 이 컴퓨터에 붙인 이름. 칩을 두 번 눌러 바꾸고, 비우면 기본 이름으로 돌아간다.
+const LOCAL_NAME = "machines.localName";
+const LOCAL_DEFAULT = "This computer";
+const localName = () => shared(LOCAL_NAME) || LOCAL_DEFAULT;
 // A space's name and its git tail never shrink below this, so a short one ("api")
 // stays readable instead of turning into an ellipsis next to a long branch.
 const SIDE_MIN = 48;
@@ -113,6 +121,8 @@ export function tone(t, status) {
 
 export default class Spaces extends View {
   init(_props, cx) {
+    this.top = props()?.slot === "top";
+    if (this.top) return;
     this.git = {}; // where() -> { name, branch, ahead, behind, repo, linked }, null: not a repo
     this.checked = {}; // where() -> when it was last looked at
     this.unsure = new Set(); // where()s git couldn't answer for (a machine away)
@@ -135,8 +145,14 @@ export default class Spaces extends View {
       if (!this.reconnecting || typeof this.reconnecting !== "object" || Array.isArray(this.reconnecting)) this.reconnecting = {};
       for (const state of Object.values(this.reconnecting)) state.busy = false;
     } catch { this.reconnecting = {}; }
-    // 목록에 보여 줄 머신. null은 이 컴퓨터다.
-    try { this.selected = JSON.parse(localStorage.getItem("machines.selected") ?? "null"); } catch { this.selected = null; }
+    if (!checking()) {
+      // 예전에는 고른 머신을 localStorage에 두었다.
+      const old = localStorage.getItem("machines.selected");
+      if (old !== null) {
+        try { setShared(SELECTED, JSON.parse(old)); } catch {}
+        localStorage.removeItem("machines.selected");
+      }
+    }
     this.lastActive = spaces().find((s) => s.active)?.id;
     this.lastSpaces = spaces();
     this.refreshMachines(cx);
@@ -400,12 +416,12 @@ export default class Spaces extends View {
 
   // 고른 머신이 사라지면 이 컴퓨터로 돌아간다.
   selectedMachine() {
-    return this.machineNames().includes(this.selected) ? this.selected : null;
+    const selected = shared(SELECTED) ?? null;
+    return this.machineNames().includes(selected) ? selected : null;
   }
 
   select(m) {
-    this.selected = m;
-    localStorage.setItem("machines.selected", JSON.stringify(m));
+    setShared(SELECTED, m);
   }
 
   machineInfo(m) {
@@ -420,38 +436,62 @@ export default class Spaces extends View {
     };
   }
 
-  // 타이틀과 스페이스 목록 사이의 머신 선택 줄과, 고른 머신에 손볼 것이 있으면 그 안내.
+  startRename(cx) {
+    const value = shared(LOCAL_NAME) ?? "";
+    this.input = InputState.new({ value, placeholder: LOCAL_DEFAULT });
+    this.input.set_selected_range({ start: 0, end: value.length });
+    this.inputFocused = false;
+    this.input.on("submit", (_e, cx) => this.finishRename(true, cx));
+    this.input.on("focus", () => { this.inputFocused = true; });
+    this.input.on("blur", (_e, cx) => { if (this.inputFocused) this.finishRename(true, cx); });
+    cx.notify();
+    // Input은 다음 render 뒤에야 생긴다.
+    cx.timer.after(30, () => this.input?.focus());
+  }
+
+  finishRename(commit, cx) {
+    if (!this.input) return;
+    if (commit) setShared(LOCAL_NAME, this.input.value().trim() || null);
+    this.input = null;
+    cx.notify();
+  }
+
+  // 머신 하나의 칩. `rail`: 사이드바가 rail로 접혀 있다.
+  chip(t, m, rail) {
+    if (!rail && m === null && this.input) return h_flex().id("machine-rename").flex_1().min_w(0).h(24).items_center()
+      .on_key_down((e, cx) => { if (e.key === "escape") { cx.stop_propagation(); this.finishRename(false, cx); } })
+      .child(Input.new(this.input).flex_1().min_w(0).h(22).px(6).rounded(5).border_1().border_color(t.accent).bg(t.background).text_size(11.5).text_color(t.foreground));
+    const { machine, connected, login } = this.machineInfo(m);
+    const on = m === this.selectedMachine();
+    const icon = svg(`mods/workspace-chrome/${m ? "server" : "monitor"}.svg`).size(13).flex_none();
+    const dot = div().size(6).rounded(3).flex_none().bg(connected ? t.ansi2 : t.dim);
+    const state = connected ? "connected" : (machine?.state ?? "asleep").replace(/_/g, " ");
+    return h_flex().id(`machine-${m ?? "local"}`).h(24).gap(6).items_center().rounded(6).text_size(11.5)
+      .cursor_pointer()
+      .text_color(on ? t.foreground : t.muted)
+      .when(on, (el) => el.bg(`${t.accent.slice(0, 7)}1a`))
+      .when(!on, (el) => el.hover((s) => s.bg(t.hover).text_color(t.foreground)))
+      .on_click((e, cx) => {
+        if (rail && login && on) { run("app.settings", { section: "machines" }); return; }
+        if (!rail && m === null && e.click_count >= 2) { this.startRename(cx); return; }
+        this.select(m);
+        cx.notify();
+      })
+      .when(rail, (el) => el.flex_none().w(RAIL_CELL).justify_center()
+        .tooltip(login ? `${m} needs a login: run ${login}` : m ? `${m} · ${state}` : localName())
+        .child(div().relative().flex_none().child(icon)
+          .when(Boolean(m), (el) => el.child(dot.absolute().right(-3).bottom(-2).border_1().border_color(t.chrome)))))
+      // 칩들이 줄을 같은 너비로 나눠 채운다. 머신이 많으면 이름이 잘린다.
+      .when(!rail, (el) => el.flex_1().min_w(0).justify_center().px(6).child(icon).child(div().min_w(0).truncate().child(m ?? localName()))
+        .when(Boolean(m), (el) => el.child(dot)));
+  }
+
+  // 스페이스 목록 위에 놓는 것: 접힌 rail에서는 머신 선택 칩들, 펼쳤을 때는 고른 머신에 손볼 것이 있을 때의 안내.
   picker(t, collapsed) {
-    const names = this.machineNames();
     const sel = this.selectedMachine();
-    const chip = (m) => {
-      const { machine, connected, login } = this.machineInfo(m);
-      const on = m === sel;
-      const icon = svg(`mods/workspace-chrome/${m ? "server" : "monitor"}.svg`).size(13).flex_none();
-      const dot = div().size(6).rounded(3).flex_none().bg(connected ? t.ansi2 : t.dim);
-      const state = connected ? "connected" : (machine?.state ?? "asleep").replace(/_/g, " ");
-      return h_flex().id(`machine-${m ?? "local"}`).h(24).gap(6).items_center().rounded(6).text_size(11.5)
-        .cursor_pointer()
-        .text_color(on ? t.foreground : t.muted)
-        .when(on, (el) => el.bg(`${t.accent.slice(0, 7)}1a`))
-        .when(!on, (el) => el.hover((s) => s.bg(t.hover).text_color(t.foreground)))
-        .on_click((_e, cx) => {
-          if (collapsed && login && on) { run("app.settings", { section: "machines" }); return; }
-          this.select(m);
-          cx.notify();
-        })
-        .when(collapsed, (el) => el.flex_none().w(RAIL_CELL).justify_center()
-          .tooltip(login ? `${m} needs a login: run ${login}` : m ? `${m} · ${state}` : "This computer")
-          .child(div().relative().flex_none().child(icon)
-            .when(Boolean(m), (el) => el.child(dot.absolute().right(-3).bottom(-2).border_1().border_color(t.chrome)))))
-        // 칩들이 줄을 같은 너비로 나눠 채워 위쪽 사용량 카드와 양 끝이 맞는다.
-        .when(!collapsed, (el) => el.flex_1().min_w(90).justify_center().px(8).child(icon).child(div().min_w(0).truncate().child(m ?? "This computer"))
-          .when(Boolean(m), (el) => el.child(dot)));
-    };
-    const list = collapsed
-      ? v_flex().flex_none().items_center().gap(2).py(4).children(names.map(chip))
-      : h_flex().flex_none().flex_wrap().gap(4).px(8).py(6).children(names.map(chip));
-    if (collapsed || !sel) return v_flex().flex_none().border_b(2).border_color(t.border).child(list);
+    if (collapsed) return v_flex().flex_none().border_b(2).border_color(t.border)
+      .child(v_flex().flex_none().items_center().gap(2).py(4).children(this.machineNames().map((m) => this.chip(t, m, true))));
+    if (!sel) return null;
 
     const { repair, machine, connected, rebuilt, login } = this.machineInfo(sel);
     const notes = [];
@@ -474,8 +514,8 @@ export default class Spaces extends View {
           .text_color(t.foreground).bg(t.raised).cursor_pointer().hover((s) => s.bg(t.hover))
           .on_click((_e, cx) => { cx.write_to_clipboard(login); this.copiedLogin = login; cx.notify(); })
           .child(this.copiedLogin === login ? "Copied" : "Copy"))));
-    return v_flex().flex_none().border_b(2).border_color(t.border).child(list)
-      .when(notes.length > 0, (el) => el.child(v_flex().px(16).pb(6).gap(4).text_size(11).children(notes)));
+    if (!notes.length) return null;
+    return v_flex().flex_none().px(16).pt(4).gap(4).text_size(11).children(notes);
   }
 
   // 고른 머신의 스페이스만 그린다.
@@ -501,7 +541,7 @@ export default class Spaces extends View {
     const empty = h_flex().id(`machine-new-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().rounded(7)
       .text_size(12).text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
       .on_click(() => run("space.new", { machine: m ?? "" }))
-      .when(collapsed, (el) => el.w(RAIL_CELL).rounded(6).justify_center().tooltip(`New space on ${m ?? "this computer"}`)
+      .when(collapsed, (el) => el.w(RAIL_CELL).rounded(6).justify_center().tooltip(`New space on ${m ?? localName()}`)
         .child(h_flex().size(18).rounded(5).border_1().border_color(t.dim).items_center().justify_center()
           .child(svg("mods/workspace-chrome/plus.svg").size(10))))
       .when(!collapsed, (el) => el.mt(8).child(svg("mods/workspace-chrome/plus.svg").size(12)).child("New space"));
@@ -708,6 +748,7 @@ export default class Spaces extends View {
   render() {
     const t = theme();
     const collapsed = narrow();
+    if (this.top) return h_flex().size_full().bg(t.chrome).border_b(2).border_color(t.border);
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
     const sp = spaces();
     const ids = new Set(sp.map(p => p.id));
@@ -777,13 +818,14 @@ export default class Spaces extends View {
       this.revealedAt = this.activeAt;
       if (this.activeAt >= 0) this.scroll.scroll_to_item(this.activeAt);
     }
+    const picker = this.picker(t, collapsed);
+    const add = div().id("space-new").size(20).flex_none().flex().items_center().justify_center().rounded(6).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
+      .on_click(() => run("space.new", { machine: this.selectedMachine() ?? "" })).child(svg("mods/workspace-chrome/plus.svg").size(12));
     return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
-      .child(this.picker(t, collapsed))
-      .child(h_flex().h(22).mt(4).pl(16).pr(10).items_center().justify_between().text_size(11).text_color(t.dim)
-        .when(collapsed, el => el.pl(0).pr(0).justify_center())
-        .when(!collapsed, el => el.child("Spaces"))
-        .child(div().id("space-new").size(20).flex_none().flex().items_center().justify_center().rounded(6).hover(s => s.bg(t.hover).text_color(t.foreground))
-          .on_click(() => run("space.new", { machine: this.selectedMachine() ?? "" })).child(svg("mods/workspace-chrome/plus.svg").size(12))))
+      .when(collapsed, (el) => el.child(picker).child(h_flex().h(22).mt(4).flex_none().justify_center().child(add)))
+      .when(!collapsed, (el) => el
+        .child(h_flex().flex_none().mt(6).mb(2).pl(8).pr(10).gap(4).items_center().children(this.machineNames().map((m) => this.chip(t, m, false))).child(add))
+        .when(Boolean(picker), (el) => el.child(picker)))
       .child(v_flex().flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
         // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the active space out.
         .on_size_change((_size, cx) => { if (this.activeAt >= 0) { this.scroll.scroll_to_item(this.activeAt); cx.notify(); } })

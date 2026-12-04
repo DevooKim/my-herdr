@@ -3,6 +3,7 @@
 //   (없음): 푸터 블록
 //   "usage" 또는 overlay로 열림: 사용량 팝업
 //   "jk-panel": 사이드 패널의 Jenkins 화면
+//   "card": 사이드바의 사용량 카드
 // 사용량은 shared "agent-usage"에, 푸터에 보일 에이전트는 "agent-usage.chip"({ [id]: boolean })에 둔다.
 
 import { View, div } from "gpui-kit";
@@ -10,6 +11,7 @@ import { h_flex, HoverCard } from "gpui-base";
 import { theme, props, shared, setShared, openOverlay, closeOverlay, checking, settings, layout, run, window } from "herdr";
 import { readAll } from "./sources.js";
 import { panel, heightOf, ahead, level, logo, WIDTH } from "./panel.js";
+import { card, POPUP_KEY } from "./card.js";
 import { jkState, refreshJk, running, jkChipBody, jkHover, jkPanel } from "./jk.js";
 import { refreshSys, sysChip } from "./sys.js";
 
@@ -57,8 +59,14 @@ export default class StatusRight extends View {
     // 진행 중인 빌드의 경과 시간과 진행 막대는 매초 갱신한다.
     if (this.jkEnabled) cx.timer.every(1_000, (cx) => { if (shown() && jkState().pipelines?.some(running)) cx.notify(); });
     if (view === "usage") {
+      setShared(POPUP_KEY, { open: props()?.overlay ?? null, closedAt: 0 });
       cx.timer.every(15_000, (cx) => { if (shown()) cx.notify(); });
       if (!this.providers.length) this.refresh(cx, false);
+      return;
+    }
+    if (view === "card") {
+      // 게이지 색은 시간이 흐르면 달라진다.
+      cx.timer.every(60_000, (cx) => { if (shown()) cx.notify(); });
       return;
     }
     if (view) return;
@@ -113,6 +121,7 @@ export default class StatusRight extends View {
     if (this.view !== "usage") return;
     if (usageState.open === props()?.overlay) usageState.open = null;
     usageState.closedAt = Date.now();
+    setShared(POPUP_KEY, { open: null, closedAt: usageState.closedAt });
   }
 
   toggleUsage() {
@@ -159,6 +168,7 @@ export default class StatusRight extends View {
   render() {
     const t = theme();
     if (this.view === "jk-panel") return jkPanel(t);
+    if (this.view === "card") return card(t, this, shared(KEY) ?? [], shared(AT_KEY) ?? null);
     if (this.view === "usage") {
       const toggle = (id, cx) => {
         setShared(CHIP_KEY, { ...CHIP_DEFAULT, ...(shared(CHIP_KEY) ?? {}), [id]: !inChip(id) });

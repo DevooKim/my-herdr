@@ -14,7 +14,7 @@
           "id": "brand",
           "type": "block",
           "content": {
-            "mod": "agent-usage",
+            "mod": "space-agents",
             "props": {
               "slot": "top"
             }
@@ -23,17 +23,6 @@
             "px": 38
           },
           "window_drag": true
-        },
-        {
-          "id": "usage",
-          "type": "block",
-          "content": {
-            "mod": "agent-usage"
-          },
-          "size": {
-            "px": 60
-          },
-          "resizable": false
         },
         {
           "id": "sidebar-lists",
@@ -49,6 +38,20 @@
                 "weight": 1
               },
               "min": 90
+            },
+            {
+              "id": "sidebar-usage",
+              "type": "block",
+              "content": {
+                "mod": "status-right",
+                "props": {
+                  "view": "card"
+                }
+              },
+              "size": {
+                "px": 60
+              },
+              "resizable": false
             },
             {
               "id": "sidebar-album",

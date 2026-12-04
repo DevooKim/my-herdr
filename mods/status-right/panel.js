@@ -1,5 +1,6 @@
 // 사용량 팝업. 에이전트마다 한 구역을 두고 구분선으로 나눈다.
-// 팝업은 푸터에서 위로 열리므로 열기 전에 높이를 알아야 해서 모든 크기를 고정값으로 둔다.
+// 팝업은 위로 열리므로 열기 전에 높이를 알아야 해서 모든 크기를 고정값으로 둔다.
+// 사이드바 카드도 이 패널을 hover 카드로 그린다. 그때는 `refresh`와 `chip` 없이 불러 새로고침 버튼과 체크박스를 뺀다.
 
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
@@ -99,7 +100,7 @@ function section(t, p, chip) {
       .when(Boolean(p.plan), (el) => el.child(div().text_size(11.5).text_color(color).child(String(p.plan))))
       .child(div().flex_1())
       .when(Boolean(p.asOf), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(`${ago(p.asOf)} 기록`)))
-      .when(p.rows.length > 0, (el) => el.child(checkbox(t, color, p, chip))))
+      .when(p.rows.length > 0 && Boolean(chip), (el) => el.child(checkbox(t, color, p, chip))))
     .children(p.rows.map((r) => limitRow(t, color, r)))
     .when(Boolean(p.stats), (el) => el.child(h_flex().h(STATS).gap(14).items_center().text_size(12)
       .children(p.stats.map(([name, value]) => h_flex().gap(5)
@@ -117,11 +118,11 @@ export function panel(t, providers, loading, refresh, chip, at) {
     .child(h_flex().h(HEAD).gap(8).items_center().border_b(2).border_color(t.border)
       .child(div().flex_1().text_size(12).font_semibold().text_color(t.muted).child("에이전트 사용량"))
       .when(Boolean(at), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(ago(at))))
-      .child(div().id("usage-refresh").size(22).flex().items_center().justify_center().rounded(5).text_size(13).text_color(t.dim).cursor_pointer()
+      .when(Boolean(refresh), (el) => el.child(div().id("usage-refresh").size(22).flex().items_center().justify_center().rounded(5).text_size(13).text_color(t.dim).cursor_pointer()
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .tooltip("새로고침")
         .on_click(refresh)
-        .child(loading ? "…" : "↻")))
+        .child(loading ? "…" : "↻"))))
     .when(!providers.length, (el) => el.child(div().h(40).flex().items_center().text_size(12.5).text_color(t.dim).child(loading ? "읽는 중…" : "보여 줄 사용량이 없습니다.")))
     .children(sections);
 }
