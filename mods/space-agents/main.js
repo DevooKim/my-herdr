@@ -430,7 +430,7 @@ export default class Spaces extends View {
       const icon = svg(`mods/workspace-chrome/${m ? "server" : "monitor"}.svg`).size(13).flex_none();
       const dot = div().size(6).rounded(3).flex_none().bg(connected ? t.ansi2 : t.dim);
       const state = connected ? "connected" : (machine?.state ?? "asleep").replace(/_/g, " ");
-      return h_flex().id(`machine-${m ?? "local"}`).h(24).flex_none().gap(6).items_center().rounded(6).text_size(11.5)
+      return h_flex().id(`machine-${m ?? "local"}`).h(24).gap(6).items_center().rounded(6).text_size(11.5)
         .cursor_pointer()
         .text_color(on ? t.foreground : t.muted)
         .when(on, (el) => el.bg(`${t.accent.slice(0, 7)}1a`))
@@ -440,11 +440,12 @@ export default class Spaces extends View {
           this.select(m);
           cx.notify();
         })
-        .when(collapsed, (el) => el.w(RAIL_CELL).justify_center()
+        .when(collapsed, (el) => el.flex_none().w(RAIL_CELL).justify_center()
           .tooltip(login ? `${m} needs a login: run ${login}` : m ? `${m} · ${state}` : "This computer")
           .child(div().relative().flex_none().child(icon)
             .when(Boolean(m), (el) => el.child(dot.absolute().right(-3).bottom(-2).border_1().border_color(t.chrome)))))
-        .when(!collapsed, (el) => el.px(8).max_w(180).child(icon).child(div().min_w(0).truncate().child(m ?? "This computer"))
+        // 칩들이 줄을 같은 너비로 나눠 채워 위쪽 사용량 카드와 양 끝이 맞는다.
+        .when(!collapsed, (el) => el.flex_1().min_w(90).justify_center().px(8).child(icon).child(div().min_w(0).truncate().child(m ?? "This computer"))
           .when(Boolean(m), (el) => el.child(dot)));
     };
     const list = collapsed
