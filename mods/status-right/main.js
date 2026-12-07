@@ -52,6 +52,8 @@ export default class StatusRight extends View {
     this.at = shared(AT_KEY) ?? null;
     this.loading = false;
     this.jkEnabled = props()?.jk !== false;
+    // 칩을 감춰도 사용량은 계속 읽는다. 사이드바 카드가 같은 shared 값을 쓴다.
+    this.usageEnabled = props()?.usage !== false;
     this.jkReading = false;
     this.jkNextAt = 0;
     if (view === "usage") usageState.open = props()?.overlay ?? null;
@@ -198,6 +200,6 @@ export default class StatusRight extends View {
       .text_size(11.8).text_color(t.muted)
       .child(sysChip(t))
       .when(Boolean(jk), (el) => el.child(jk))
-      .child(usage);
+      .when(this.usageEnabled, (el) => el.child(usage));
   }
 }

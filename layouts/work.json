@@ -371,7 +371,10 @@
                 "weight": 1
               },
               "content": {
-                "mod": "status-right"
+                "mod": "status-right",
+                "props": {
+                  "usage": false
+                }
               }
             }
           ]

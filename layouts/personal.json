@@ -313,7 +313,8 @@
               "content": {
                 "mod": "status-right",
                 "props": {
-                  "jk": false
+                  "jk": false,
+                  "usage": false
                 }
               }
             }
