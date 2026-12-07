@@ -1,7 +1,7 @@
 // jk(Jenkins CLI)의 파이프라인 상태를 읽고 그린다.
 // 읽은 목록은 shared "jk.builds"에 { pipelines, at }로 둔다. 푸터 칩, 호버 카드, 사이드 패널이 같은 값을 쓴다.
 
-import { div, svg } from "gpui-kit";
+import { div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { exec, shared, setShared } from "herdr";
 
@@ -20,7 +20,7 @@ export const JK_KEY = "jk.builds";
 export const JK_IDLE_MS = 60_000;
 export const JK_BUSY_MS = 15_000; // 진행 중인 빌드가 있으면 더 자주 읽는다.
 const ICONS = "mods/workspace-chrome";
-export const JENKINS_ICON = "mods/status-right/jenkins.svg";
+export const JENKINS_ICON = "mods/status-right/jenkins.png";
 
 // jk의 HTTP 타임아웃이 30초라서 서버에 닿지 않을 때도 그 안에 끝난다.
 async function readPipelines() {
@@ -91,7 +91,7 @@ export function jkChipBody(t) {
   const reached = all.filter((p) => !p.error && p.number);
   const active = reached.filter(running);
   const latest = [...reached].sort((a, b) => b.startedAt - a.startedAt)[0];
-  const body = h_flex().gap(5).items_center().child(svg(JENKINS_ICON).size(13).flex_none().text_color(t.muted));
+  const body = h_flex().gap(5).items_center().child(image(JENKINS_ICON).size(13).flex_none());
   if (pipelines === null) return body.child(div().text_color(t.dim).child("…"));
   if (!reached.length) return body.child(div().text_color(t.dim).child(all.length ? "연결 안 됨" : "–"));
   if (active.length) {

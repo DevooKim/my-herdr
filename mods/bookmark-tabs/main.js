@@ -7,7 +7,7 @@ const PANELS = [
   { id: "changes", name: "Changes", icon: "mods/changes/changes.svg" },
   { id: "bookmarks", name: "Bookmarks", icon: "mods/bookmark/bookmark.svg" },
   { id: "prs", name: "PRs", icon: "mods/prs/pr.svg" },
-  { id: "jk", name: "Jenkins", icon: "mods/status-right/jenkins.svg" },
+  { id: "jk", name: "Jenkins", icon: "mods/status-right/jenkins.png", colored: true },
 ];
 
 // keys.json의 표기("cmd-alt-o", "ctrl-b o")를 화면 표기로 바꾼다. 마지막 "--"는 "-" 키다.
@@ -226,7 +226,7 @@ export default class Tabs extends View {
     this.syncPanel(space, panel, body, enabled);
     const bottom = find(root, "panel-bottom");
     const mac = w?.platform === "macos";
-    const panelButton = ({ id, name, icon }) => {
+    const panelButton = ({ id, name, icon, colored }) => {
       const key = shortcut(`bookmark-tabs.${id}`, mac);
       const on = panel && !panel.hidden && body?.active === id;
       const below = panel && !panel.hidden && bottom && !bottom.hidden && bottom.active === `${id}-bottom`;
@@ -243,7 +243,7 @@ export default class Tabs extends View {
           if (e.modifiers?.shift) this.toggleBottom(id);
           else if (on) run("layout.hide", { id: "panel" });
           else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
-        }).child(svg(icon).size(14));
+        }).child(colored ? image(icon).size(14) : svg(icon).size(14));
       return HoverCard.new(`panel-tip-${id}`).open_delay(500).close_delay(0).trigger(button).content(tip);
     };
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome)
