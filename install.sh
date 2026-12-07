@@ -52,6 +52,19 @@ for f in "$ROOT"/layouts/*.json; do
   fi
 done
 
+# layout의 preview가 가리키는 썸네일도 선택한 프로필 것만 연결한다.
+for f in "$ROOT"/layouts/*.svg; do
+  [ -e "$f" ] || continue
+  name="$(basename "$f")"
+  dst="$HOME_DIR/layouts/$name"
+  if [ "$name" = "$PROFILE.svg" ]; then
+    link "$f" "$dst"
+  elif [ -L "$dst" ] && [ "$(readlink "$dst")" = "$f" ]; then
+    rm "$dst"
+    echo "unlinked layouts/$name"
+  fi
+done
+
 link "$ROOT/keys.json" "$HOME_DIR/keys.json"
 
 # 테마는 layout이 이름으로 고르므로 모든 프로필에 연결한다.

@@ -323,6 +323,160 @@
       "resizable": false
     }
   ],
+  "options": {
+    "pane_gaps": {
+      "kind": "choice",
+      "label": "Pane 간격",
+      "description": "분할된 pane 사이와 오른쪽 패널 사이의 간격.",
+      "default": "8",
+      "choices": [
+        { "value": "0", "label": "없음" },
+        { "value": "4", "label": "4" },
+        { "value": "8", "label": "8" },
+        { "value": "12", "label": "12" }
+      ],
+      "set": {
+        "0": {
+          "main": { "content": { "pane": { "gap": 0 } } },
+          "work-body": { "gap": 0 },
+          "panel": { "gap": 0 }
+        },
+        "4": {
+          "main": { "content": { "pane": { "gap": 4 } } },
+          "work-body": { "gap": 4 },
+          "panel": { "gap": 4 }
+        },
+        "12": {
+          "main": { "content": { "pane": { "gap": 12 } } },
+          "work-body": { "gap": 12 },
+          "panel": { "gap": 12 }
+        }
+      }
+    },
+    "pane_radius": {
+      "kind": "choice",
+      "label": "모서리",
+      "description": "pane과 오른쪽 패널의 모서리 둥글기.",
+      "default": "10",
+      "choices": [
+        { "value": "0", "label": "각짐" },
+        { "value": "6", "label": "6" },
+        { "value": "10", "label": "10" }
+      ],
+      "set": {
+        "0": {
+          "main": { "content": { "pane": { "radius": 0 } } },
+          "panel-body": { "radius": 0 },
+          "panel-bottom": { "radius": 0 }
+        },
+        "6": {
+          "main": { "content": { "pane": { "radius": 6 } } },
+          "panel-body": { "radius": 6 },
+          "panel-bottom": { "radius": 6 }
+        }
+      }
+    },
+    "pane_header": {
+      "kind": "choice",
+      "label": "Pane 헤더",
+      "description": "pane 헤더를 항상 보일지, 포인터를 올렸을 때만 보일지.",
+      "default": "always",
+      "choices": [
+        { "value": "always", "label": "항상" },
+        { "value": "hover", "label": "올렸을 때" }
+      ],
+      "set": {
+        "hover": {
+          "main": { "content": { "pane": { "header": { "reveal": "hover" } } } }
+        }
+      }
+    },
+    "lone_frame": {
+      "kind": "switch",
+      "label": "단일 pane 테두리",
+      "description": "탭에 pane이 하나뿐일 때도 테두리와 헤더를 그린다.",
+      "default": true,
+      "set": {
+        "on": {
+          "main": { "content": { "pane": { "lone": true } } }
+        },
+        "off": {
+          "main": { "content": { "pane": { "lone": false } } }
+        }
+      }
+    },
+    "veil": {
+      "kind": "choice",
+      "label": "비활성 pane 흐리기",
+      "description": "선택되지 않은 pane을 얼마나 흐리게 할지.",
+      "default": "light",
+      "choices": [
+        { "value": "off", "label": "끔" },
+        { "value": "light", "label": "약하게" },
+        { "value": "strong", "label": "강하게" }
+      ],
+      "set": {
+        "off": {
+          "main": { "content": { "pane": { "veil": 0 } } }
+        },
+        "strong": {
+          "main": { "content": { "pane": { "veil": 0.35 } } }
+        }
+      }
+    },
+    "terminal_padding": {
+      "kind": "choice",
+      "label": "터미널 여백",
+      "description": "터미널 글자 둘레의 여백.",
+      "default": "normal",
+      "choices": [
+        { "value": "compact", "label": "좁게" },
+        { "value": "normal", "label": "보통" },
+        { "value": "wide", "label": "넓게" }
+      ],
+      "set": {
+        "compact": {
+          "root": { "terminal_padding": [6, 6] }
+        },
+        "wide": {
+          "root": { "terminal_padding": [22, 20] }
+        }
+      }
+    },
+    "line_height": {
+      "kind": "choice",
+      "label": "줄 간격",
+      "description": "터미널 줄 높이.",
+      "default": "1",
+      "choices": [
+        { "value": "1", "label": "1.0" },
+        { "value": "1.1", "label": "1.1" },
+        { "value": "1.2", "label": "1.2" }
+      ],
+      "set": {
+        "1.1": {
+          "root": { "terminal_line_height": 1.1 }
+        },
+        "1.2": {
+          "root": { "terminal_line_height": 1.2 }
+        }
+      }
+    },
+    "usage_card": {
+      "kind": "switch",
+      "label": "사용량 카드",
+      "description": "사이드바의 사용량 카드를 보인다.",
+      "default": true,
+      "set": {
+        "on": {
+          "sidebar-usage": { "hidden": false }
+        },
+        "off": {
+          "sidebar-usage": { "hidden": true }
+        }
+      }
+    }
+  },
   "background": "canvas",
   "terminal_padding": [
     14,
@@ -343,5 +497,6 @@
     "light": "my1-light",
     "dark": "my1"
   },
-  "toast": "my-toast"
+  "toast": "my-toast",
+  "preview": "layouts/personal.svg"
 }
