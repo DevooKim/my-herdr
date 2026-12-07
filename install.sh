@@ -40,29 +40,10 @@ for dst in "$HOME_DIR"/mods/*; do
   case "$(readlink "$dst")" in "$ROOT"/*) rm "$dst"; echo "unlinked mods/$(basename "$dst")" ;; esac
 done
 
-# 다른 프로필의 layout은 연결하지 않는다. layout.switch가 이 PC에서 쓰지 않는 layout으로 넘어가지 않게 한다.
-for f in "$ROOT"/layouts/*.json; do
-  name="$(basename "$f")"
-  dst="$HOME_DIR/layouts/$name"
-  if [ "$name" = "$PROFILE.json" ]; then
-    link "$f" "$dst"
-  elif [ -L "$dst" ] && [ "$(readlink "$dst")" = "$f" ]; then
-    rm "$dst"
-    echo "unlinked layouts/$name"
-  fi
-done
-
-# layout의 preview가 가리키는 썸네일도 선택한 프로필 것만 연결한다.
-for f in "$ROOT"/layouts/*.svg; do
+# 모든 프로필의 layout과 썸네일을 연결한다. 처음 보이는 layout은 아래 layout.switch가 고른다.
+for f in "$ROOT"/layouts/*.json "$ROOT"/layouts/*.svg; do
   [ -e "$f" ] || continue
-  name="$(basename "$f")"
-  dst="$HOME_DIR/layouts/$name"
-  if [ "$name" = "$PROFILE.svg" ]; then
-    link "$f" "$dst"
-  elif [ -L "$dst" ] && [ "$(readlink "$dst")" = "$f" ]; then
-    rm "$dst"
-    echo "unlinked layouts/$name"
-  fi
+  link "$f" "$HOME_DIR/layouts/$(basename "$f")"
 done
 
 link "$ROOT/keys.json" "$HOME_DIR/keys.json"

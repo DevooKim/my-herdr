@@ -12,7 +12,7 @@
 ```
 
 - `mods/`: 모든 PC 공용. mod마다 `~/.config/herdr-app/mods/<name>`에 symlink로 연결한다.
-- `layouts/<profile>.json`: PC별 화면 구성. 선택한 프로필 하나만 연결한다. 같은 이름의 `.svg`는 Settings에 보이는 썸네일이다.
+- `layouts/<profile>.json`: PC별 화면 구성. 모두 연결하고, 설치할 때 고른 프로필을 화면에 띄운다. 같은 이름의 `.svg`는 Settings에 보이는 썸네일이다.
 - `keys.json`: 공용 키는 `global`, 프로필 전용 키는 `layout:<profile>` 섹션에 둔다.
 - `programs.json`·`program-icons/`: 프로그램 이름·아이콘 덮어쓰기(예: Claude Code 아이콘). 홈의 같은 이름으로 연결한다.
 - `glow-core/`: 에이전트 상태를 화면 테두리와 토스트로 알리는 LaunchAgent. 설정은 `glow-core/config/config.toml`.
