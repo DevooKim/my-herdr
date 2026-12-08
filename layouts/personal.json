@@ -14,16 +14,26 @@
           "id": "brand",
           "type": "block",
           "content": {
-            "mod": "sidebar-banner"
+            "mod": "sidebar-banner",
+            "props": {
+              "border": false,
+              "pill": true
+            }
           },
           "size": {
-            "px": 38
+            "px": 42
           },
           "window_drag": true
         },
         {
           "id": "sidebar-lists",
           "type": "column",
+          "background": "#21252bd9",
+          "radius": 10,
+          "border": {
+            "width": 2,
+            "color": "border"
+          },
           "children": [
             {
               "id": "spaces",
@@ -82,7 +92,6 @@
       },
       "min": 32,
       "max": 480,
-      "background": "#0000000a",
       "resizable": false
     },
     {
@@ -118,7 +127,7 @@
                     "height": 30,
                     "position": "top"
                   },
-                  "background": "#00000000",
+                  "background": "#21252bd9",
                   "border": {
                     "width": 2,
                     "color": "border"
@@ -176,7 +185,7 @@
                     "weight": 1
                   },
                   "min": 120,
-                  "background": "#00000000",
+                  "background": "#21252bd9",
                   "radius": 10
                 },
                 {
@@ -221,7 +230,7 @@
                     }
                   ],
                   "active": "changes-bottom",
-                  "background": "#00000000",
+                  "background": "#21252bd9",
                   "radius": 10,
                   "hidden": true
                 }
@@ -292,23 +301,31 @@
               }
             },
             {
+              "id": "snippet",
+              "type": "block",
+              "size": {
+                "px": 0
+              },
+              "resizable": false,
+              "content": {
+                "mod": "snippet"
+              }
+            },
+            {
               "id": "status-left",
               "type": "block",
               "size": {
                 "weight": 1
               },
               "content": {
-                "mod": "my-workspace-status",
-                "props": {
-                  "snippet": false
-                }
+                "mod": "my-workspace-status"
               }
             },
             {
               "id": "status-right",
               "type": "block",
               "size": {
-                "weight": 3
+                "weight": 1
               },
               "content": {
                 "mod": "status-right",
@@ -483,16 +500,11 @@
     14,
     12
   ],
-  "divider": {
-    "width": 2,
-    "color": "divider"
-  },
   "titlebar": "none",
   "traffic_lights": [
     12,
     16
   ],
-  "window_blur": true,
   "terminal_opacity": 0,
   "theme": {
     "light": "my1-light",
