@@ -556,7 +556,7 @@
     }
   },
   "background": {
-    "image": "backgrounds/pepe-moon.jpg",
+    "image": "backgrounds/pepe-moon-blur-3.jpg",
     "fit": "cover"
   },
   "terminal_padding": [
