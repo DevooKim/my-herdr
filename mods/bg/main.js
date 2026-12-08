@@ -3,7 +3,14 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { terminals, run, theme, props, closeOverlay, panes, spaces, focused, nextCommand, checking } from "herdr";
+import { terminals, run, theme, props, closeOverlay, panes, spaces, focused, nextCommand, checking, layout } from "herdr";
+
+
+// 팝업 테두리 굵기는 지금 layout에서 선택된 pane의 강조 테두리(pane focus) 굵기를 따른다.
+function focusWidth() {
+  const style = (n) => n && (n.content?.pane ?? (n.children ?? []).map(style).find(Boolean));
+  return style(layout())?.focus?.width ?? 2;
+}
 
 function programIcon(p, size, color) {
   if (!p?.icon) return null;
@@ -137,7 +144,7 @@ export default class Background extends View {
       .gap(10)
       .bg(t.popover)
       .rounded(8)
-      .border_2()
+      .border(focusWidth())
       .border_color(t.accent)
       .shadow_lg()
       .overflow_hidden()

@@ -6,7 +6,14 @@
 // mod.open으로 열면 overlay copy가 관리 화면을 그린다.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { exec, focused, home, appHome, panes, run, theme, props, openOverlay, closeOverlay, notify, checking, nextCommand, readTextFile, writeTextFile } from "herdr";
+import { exec, focused, home, appHome, panes, run, theme, props, openOverlay, closeOverlay, notify, checking, nextCommand, readTextFile, writeTextFile, layout } from "herdr";
+
+
+// 팝업 테두리 굵기는 지금 layout에서 선택된 pane의 강조 테두리(pane focus) 굵기를 따른다.
+function focusWidth() {
+  const style = (n) => n && (n.content?.pane ?? (n.children ?? []).map(style).find(Boolean));
+  return style(layout())?.focus?.width ?? 2;
+}
 
 const ACTIONS = () => `${appHome()}/mods/kb/actions.json`;
 const KEYS_LINK = () => `${appHome()}/keys.json`;
@@ -61,7 +68,7 @@ async function popup(a) {
   const r = await exec("hc", ["run", "--bg", "--json", "--no-parent", "--rm", "--cwd", cwd(), "--", "/bin/zsh", "-lc", a.command]).catch((e) => ({ code: -1, stderr: String(e) }));
   const address = r.code === 0 ? JSON.parse(r.stdout).address : null;
   if (!address) { notify({ title: `${a.name} 실패`, body: (r.stderr || r.stdout || "").trim().slice(-300), level: "error" }); return; }
-  openOverlay({ layout: { id: "kb-popup", type: "block", content: { terminal: address }, background: "popover", radius: 12, shadow: "lg", padding: 8, border: { width: 2, color: "accent" } }, kind: "dialog", frame: "none", modal: true, width: 0.8, height: 0.8 });
+  openOverlay({ layout: { id: "kb-popup", type: "block", content: { terminal: address }, background: "popover", radius: 12, shadow: "lg", padding: 8, border: { width: focusWidth(), color: "accent" } }, kind: "dialog", frame: "none", modal: true, width: 0.8, height: 0.8 });
 }
 
 // keys.json에 적는 값. 이 값과 같은 항목만 이 화면이 만든 것으로 보고 고치거나 지운다.
@@ -247,7 +254,7 @@ export default class Kb extends View {
       .child(div().flex_1().font_medium().text_color(t.foreground).child(this.form ? (this.form.prev ? "동작 수정" : "동작 추가") : "단축키 동작"))
       .when(!this.form, (el) => el.child(this.iconButton(t, "kb-add", "plus", (cx) => this.edit(null, cx))))
       .child(this.iconButton(t, "kb-close", "x", () => closeOverlay(this.overlay)));
-    return v_flex().id("kb").size_full().min_h(0).rounded(12).border_2().border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.5).text_color(t.foreground)
+    return v_flex().id("kb").size_full().min_h(0).rounded(12).border(focusWidth()).border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.5).text_color(t.foreground)
       .child(header)
       .when(Boolean(this.form), (el) => el.child(this.formView(t)))
       .when(!this.form, (el) => el

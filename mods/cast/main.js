@@ -5,7 +5,14 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, spaces, panes, terminals, focused, run, theme, props, closeOverlay, shared, setShared } from "herdr";
+import { agents, spaces, panes, terminals, focused, run, theme, props, closeOverlay, shared, setShared, layout } from "herdr";
+
+
+// 팝업 테두리 굵기는 지금 layout에서 선택된 pane의 강조 테두리(pane focus) 굵기를 따른다.
+function focusWidth() {
+  const style = (n) => n && (n.content?.pane ?? (n.children ?? []).map(style).find(Boolean));
+  return style(layout())?.focus?.width ?? 2;
+}
 
 const H = { head: 34, tab: 32, pane: 30 };
 const LIST_H = 384;
@@ -376,7 +383,7 @@ export default class Cast extends View {
       .gap(10)
       .bg(t.popover)
       .rounded(14)
-      .border_2()
+      .border(focusWidth())
       .border_color(t.accent)
       .shadow_lg()
       .child(h_flex().items_center()

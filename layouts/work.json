@@ -14,16 +14,26 @@
           "id": "brand",
           "type": "block",
           "content": {
-            "mod": "sidebar-banner"
+            "mod": "sidebar-banner",
+            "props": {
+              "border": false,
+              "pill": true
+            }
           },
           "size": {
-            "px": 38
+            "px": 42
           },
           "window_drag": true
         },
         {
           "id": "sidebar-lists",
           "type": "column",
+          "background": "#21252bd9",
+          "radius": 10,
+          "border": {
+            "width": 2,
+            "color": "border"
+          },
           "children": [
             {
               "id": "spaces",
@@ -71,6 +81,15 @@
                   "interval": 30
                 }
               }
+            },
+            {
+              "id": "sidebar-album-gap",
+              "type": "column",
+              "children": [],
+              "size": {
+                "px": 8
+              },
+              "resizable": false
             }
           ]
         },
@@ -99,7 +118,6 @@
       },
       "min": 32,
       "max": 480,
-      "background": "#0000000a",
       "resizable": false
     },
     {
@@ -135,7 +153,7 @@
                     "height": 30,
                     "position": "top"
                   },
-                  "background": "#00000000",
+                  "background": "#21252bd9",
                   "border": {
                     "width": 2,
                     "color": "border"
@@ -215,7 +233,7 @@
                     "weight": 1
                   },
                   "min": 120,
-                  "background": "#00000000",
+                  "background": "#21252bd9",
                   "radius": 10
                 },
                 {
@@ -273,7 +291,7 @@
                     }
                   ],
                   "active": "album-bottom",
-                  "background": "#00000000",
+                  "background": "#21252bd9",
                   "radius": 10,
                   "hidden": true
                 }
@@ -537,21 +555,19 @@
       }
     }
   },
-  "background": "canvas",
+  "background": {
+    "image": "backgrounds/pepe-moon.jpg",
+    "fit": "cover"
+  },
   "terminal_padding": [
     14,
     12
   ],
-  "divider": {
-    "width": 2,
-    "color": "divider"
-  },
   "titlebar": "none",
   "traffic_lights": [
     12,
     16
   ],
-  "window_blur": true,
   "terminal_opacity": 0,
   "theme": {
     "light": "my1-light",

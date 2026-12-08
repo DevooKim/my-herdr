@@ -48,6 +48,9 @@ done
 
 link "$ROOT/keys.json" "$HOME_DIR/keys.json"
 
+# layout이 배경 이미지를 Herdr 홈 기준 경로로 읽으므로 폴더째 연결한다.
+link "$ROOT/backgrounds" "$HOME_DIR/backgrounds"
+
 # 테마는 layout이 이름으로 고르므로 모든 프로필에 연결한다.
 mkdir -p "$HOME_DIR/themes"
 for f in "$ROOT"/themes/*.json; do

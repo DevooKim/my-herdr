@@ -1,9 +1,13 @@
-// 왼쪽 사이드바 아래의 푸터. 왼쪽에 사이드바 블록 토글과 mod 창 버튼, 오른쪽 끝에 접기·설정 버튼을 둔다.
+// 왼쪽 사이드바 아래의 푸터. 왼쪽에 사이드바 블록 토글과 mod 창 버튼, 그 옆에 설정 레포의 git 칩, 오른쪽 끝에 접기·설정 버튼을 둔다.
 // 사이드바가 좁은 rail로 접히면 접기·설정 버튼만 남기고, 앨범 블록도 감춘다.
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, HoverCard } from "gpui-base";
-import { theme, layout, props, run, shared, setShared, checking } from "herdr";
+import { theme, layout, props, run, shared, setShared, checking, notify, window } from "herdr";
+import { findRepo, readStatus, sync, reloadRepo } from "./git.js";
+
+// 파일 수정은 알림이 없어 git 상태를 주기적으로 다시 읽는다. 원격 상태는 동기화할 때만 fetch한다.
+const GIT_POLL_MS = 5000;
 
 const BLOCKS = [
   { id: "sidebar-album", name: "Album", icon: "mods/album/album.svg" },
@@ -55,6 +59,63 @@ function syncAlbum(root, collapsed) {
 }
 
 export default class SidebarFooter extends View {
+  init(_props, cx) {
+    this.repo = null;
+    this.git = null;
+    this.syncing = false;
+    if (checking()) return;
+    cx.spawn(async (cx) => {
+      this.repo = await findRepo();
+      if (!this.repo) return;
+      this.refreshGit(cx);
+      // 창이 최소화되거나 가려져 있으면 건너뛰고 다시 보이면 다음 주기에 이어서 읽는다.
+      cx.timer.every(GIT_POLL_MS, (cx) => { if (window()?.visible !== false) this.refreshGit(cx); });
+    });
+  }
+
+  refreshGit(cx) {
+    if (!this.repo || this.reading) return;
+    this.reading = true;
+    cx.spawn(async (cx) => {
+      const git = await readStatus(this.repo);
+      this.reading = false;
+      if (JSON.stringify(git) !== JSON.stringify(this.git)) { this.git = git; cx.notify(); }
+    });
+  }
+
+  syncRepo(cx) {
+    if (!this.repo || this.syncing) return;
+    this.syncing = true;
+    cx.notify();
+    cx.spawn(async (cx) => {
+      const r = await sync(this.repo);
+      this.syncing = false;
+      if (r.error) notify({ title: "설정 레포 동기화 실패", body: r.error, level: "error" });
+      else notify({ title: r.pulled ? "설정 레포를 받아 와 다시 읽었습니다." : "설정 레포를 동기화했습니다.", level: "success", timeout: 3000 });
+      this.refreshGit(cx);
+      cx.notify();
+      if (r.pulled) await reloadRepo(this.repo);
+    });
+  }
+
+  gitChip(t) {
+    const g = this.git;
+    const tip = div().px(8).py(4).rounded(6).bg(t.popover).border_1().border_color(t.border).text_size(12).text_color(t.foreground)
+      .child(this.syncing ? "동기화 중" : g.upstream ? "my-herdr 동기화 (fetch → pull --ff-only → push)" : "my-herdr: upstream이 없어 동기화할 수 없음");
+    const trigger = h_flex().id("footer-git").h(22).px(6).gap(5).flex_none().items_center().rounded(5).cursor_pointer()
+      .text_size(11.5).text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .on_click((_e, cx) => this.syncRepo(cx))
+      .child(svg("mods/workspace-chrome/branch.svg").size(12))
+      .child(g.branch ?? "detached")
+      .when(g.ahead > 0, (el) => el.child(div().text_color(t.ansi2).child(`↑${g.ahead}`)))
+      .when(g.behind > 0, (el) => el.child(div().text_color(t.ansi1).child(`↓${g.behind}`)))
+      .when(g.changed > 0, (el) => el.child(div().text_color(t.dim).child(`±${g.changed}`)))
+      .child(this.syncing
+        ? svg("mods/workspace-chrome/spinner.svg").size(11).spin(900)
+        : svg("mods/sidebar-footer/refresh-cw.svg").size(11));
+    return HoverCard.new("footer-tip-git").anchor("bottom_center").open_delay(500).close_delay(0).trigger(trigger).content(tip);
+  }
+
   render() {
     const t = theme();
     const root = layout();
@@ -75,7 +136,9 @@ export default class SidebarFooter extends View {
     const openers = OPENERS.filter((o) => !hidden.has(o.id)).map((o) => button(o, false, () => run("mod.open", { name: o.id })));
     return h_flex().size_full().px(collapsed ? 1 : 10).gap(collapsed ? 2 : 4).items_center().bg(t.chrome).border_t(2).border_color(t.border)
       .when(collapsed, (el) => el.px(0).justify_center())
-      .when(!collapsed, (el) => el.children(blocks).children(openers).child(div().flex_1()))
+      .when(!collapsed, (el) => el.children(blocks).children(openers)
+        .when(Boolean(this.git) && !hidden.has("git"), (el) => el.child(this.gitChip(t)))
+        .child(div().flex_1()))
       .child(button({ id: "sidebar-fold", name: collapsed ? "사이드바 펼치기" : "사이드바 접기", icon: "mods/workspace-chrome/panel-left.svg" }, false, toggleSidebar))
       .child(button(SETTINGS, false, SETTINGS.action));
   }

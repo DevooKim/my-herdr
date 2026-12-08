@@ -3,7 +3,14 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
-import { theme, exec, props, closeOverlay, notify } from "herdr";
+import { theme, exec, props, closeOverlay, notify, layout } from "herdr";
+
+
+// 팝업 테두리 굵기는 지금 layout에서 선택된 pane의 강조 테두리(pane focus) 굵기를 따른다.
+function focusWidth() {
+  const style = (n) => n && (n.content?.pane ?? (n.children ?? []).map(style).find(Boolean));
+  return style(layout())?.focus?.width ?? 2;
+}
 
 export const WIDTH = 360;
 export const HEIGHT = 380;
@@ -126,7 +133,7 @@ export class BranchesPopup {
       .child(div().flex_1().truncate().text_color(b.current ? t.foreground : t.muted).when(b.current, (d) => d.font_semibold()).child(b.name))
       .child(div().flex_none().text_size(11).text_color(t.dim).child(this.busy === b.name ? "checkout 중…" : b.when));
     const empty = (text, color) => div().px(10).py(8).text_color(color ?? t.dim).child(text);
-    return v_flex().id("branches").track_focus(this.handle).w_full().h(HEIGHT).p(10).gap(8).rounded(8).border_2().border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.5)
+    return v_flex().id("branches").track_focus(this.handle).w_full().h(HEIGHT).p(10).gap(8).rounded(8).border(focusWidth()).border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.5)
       .on_key_down((e, cx) => {
         if (e.key === "escape") return this.close();
         if (e.key === "down") this.move(1, rows.length);

@@ -3,8 +3,15 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui-base";
-import { theme, props, closeOverlay, settings } from "herdr";
+import { theme, props, closeOverlay, settings, layout } from "herdr";
 import { items, saveItems, newId, labelOf } from "./store.js";
+
+
+// 팝업 테두리 굵기는 지금 layout에서 선택된 pane의 강조 테두리(pane focus) 굵기를 따른다.
+function focusWidth() {
+  const style = (n) => n && (n.content?.pane ?? (n.children ?? []).map(style).find(Boolean));
+  return style(layout())?.focus?.width ?? 2;
+}
 
 export const SETTINGS_WIDTH = 680;
 export const SETTINGS_HEIGHT = 460;
@@ -260,7 +267,7 @@ export class SettingsDialog {
           .on_click((_e, cx) => { this.add(); cx.notify(); })
           .child("+ 새 스니펫")));
 
-    return v_flex().id("snippet-settings").w_full().h(SETTINGS_HEIGHT).rounded(12).border_2().border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.5)
+    return v_flex().id("snippet-settings").w_full().h(SETTINGS_HEIGHT).rounded(12).border(focusWidth()).border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.5)
       .child(header)
       .child(h_flex().flex_1().min_h(0).child(left).child(right));
   }

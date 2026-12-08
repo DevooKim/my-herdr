@@ -2,9 +2,16 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { theme, props, closeOverlay, openOverlay, setShared } from "herdr";
+import { theme, props, closeOverlay, openOverlay, setShared, layout } from "herdr";
 import { items, labelOf, OUTBOX } from "./store.js";
 import { SETTINGS_WIDTH, SETTINGS_HEIGHT } from "./settings.js";
+
+
+// 팝업 테두리 굵기는 지금 layout에서 선택된 pane의 강조 테두리(pane focus) 굵기를 따른다.
+function focusWidth() {
+  const style = (n) => n && (n.content?.pane ?? (n.children ?? []).map(style).find(Boolean));
+  return style(layout())?.focus?.width ?? 2;
+}
 
 export const WIDTH = 340;
 const HEAD_H = 34;
@@ -84,7 +91,7 @@ export class ListPopup {
       ? v_flex().id("snippet-list").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(this.scroll).children(list.map(row))
       : v_flex().flex_1().px(10).justify_center().text_color(t.dim).child("스니펫이 없습니다. 설정에서 추가하세요.");
 
-    return v_flex().id("snippet-popup").track_focus(this.handle).w_full().h(this.height).p(PAD).gap(4).rounded(8).border_2().border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.5)
+    return v_flex().id("snippet-popup").track_focus(this.handle).w_full().h(this.height).p(PAD).gap(4).rounded(8).border(focusWidth()).border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.5)
       .on_key_down((e, cx) => {
         if (e.key === "escape") return this.close();
         if (e.key === "down") this.move(1, list.length);

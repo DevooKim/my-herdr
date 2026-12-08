@@ -1,6 +1,13 @@
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { appHome, closeOverlay, exec, props, theme } from "herdr";
+import { appHome, closeOverlay, exec, props, theme, layout } from "herdr";
+
+
+// 팝업 테두리 굵기는 지금 layout에서 선택된 pane의 강조 테두리(pane focus) 굵기를 따른다.
+function focusWidth() {
+  const style = (n) => n && (n.content?.pane ?? (n.children ?? []).map(style).find(Boolean));
+  return style(layout())?.focus?.width ?? 2;
+}
 
 const MENU_URL = "https://front.cjfreshmeal.co.kr/meal/v1/week-meal?storeIdx=6057&weekType=1";
 const LUNCH = "2";
@@ -127,7 +134,7 @@ export default class BobGoormee extends View {
       .p(18)
       .gap(14)
       .rounded(12)
-      .border_2()
+      .border(focusWidth())
       .border_color(t.accent)
       .shadow_lg()
       .overflow_hidden()

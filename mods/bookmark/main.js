@@ -3,7 +3,14 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { run, theme, shared, setShared, focused, spaces, pickFolder, props, openOverlay, closeOverlay, nextCommand } from "herdr";
+import { run, theme, shared, setShared, focused, spaces, pickFolder, props, openOverlay, closeOverlay, nextCommand, layout } from "herdr";
+
+
+// 팝업 테두리 굵기는 지금 layout에서 선택된 pane의 강조 테두리(pane focus) 굵기를 따른다.
+function focusWidth() {
+  const style = (n) => n && (n.content?.pane ?? (n.children ?? []).map(style).find(Boolean));
+  return style(layout())?.focus?.width ?? 2;
+}
 
 // 헤더는 my-pane과 같게 테마 background 색의 불투명도만 이 비율로 줄인다.
 const HEADER_OPACITY = 0.1;
@@ -88,7 +95,7 @@ export default class Bookmarks extends View {
       ...(i >= 0 && i < list.length - 1 ? [["Move down", () => move(key, i + 1)]] : []),
       ["Remove", () => remove(key), true],
     ];
-    return v_flex().size_full().p(5).rounded(8).border_2().border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.8).text_color(t.foreground).children(
+    return v_flex().size_full().p(5).rounded(8).border(focusWidth()).border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.8).text_color(t.foreground).children(
       entries.map(([label, action, danger], n) =>
         v_flex()
           .when(Boolean(danger), (el) => el.child(div().mx(7).my(4).h(1).bg(t.border)))

@@ -3,6 +3,13 @@
 
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
+import { layout } from "herdr";
+
+// 팝업 테두리 굵기는 지금 layout에서 선택된 pane의 강조 테두리(pane focus) 굵기를 따른다.
+function focusWidth() {
+  const style = (n) => n && (n.content?.pane ?? (n.children ?? []).map(style).find(Boolean));
+  return style(layout())?.focus?.width ?? 2;
+}
 
 // Grok 로고는 흑백이라 테마 글자색을 쓴다.
 const BRAND = { claude: "#D97757", codex: "#10A37F", antigravity: "#3186FF" };
@@ -113,7 +120,7 @@ export function panel(t, providers, loading, refresh, chip, at) {
     ...(i ? [div().h(1).flex_none().bg(t.border)] : []),
     section(t, p, chip),
   ]);
-  return v_flex().id("usage-panel").w(WIDTH).h(heightOf(providers)).px(PAD).pt(PAD).pb(PAD / 2).rounded(8).border_2().border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_color(t.foreground)
+  return v_flex().id("usage-panel").w(WIDTH).h(heightOf(providers)).px(PAD).pt(PAD).pb(PAD / 2).rounded(8).border(focusWidth()).border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_color(t.foreground)
     .child(h_flex().h(HEAD).gap(8).items_center().border_b(2).border_color(t.border)
       .child(div().flex_1().text_size(12).font_semibold().text_color(t.muted).child("에이전트 사용량"))
       .when(Boolean(at), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(ago(at))))

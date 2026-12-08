@@ -150,7 +150,8 @@ export default class Tabs extends View {
     const stop = (_e, cx) => cx.stop_propagation();
     const button = (id, label, action) => div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
       .on_mouse_down("left", stop).on_click(action).child(label);
-    const sideBg = find(layout(), "sidebar")?.background ?? t.raised;
+    // 선택된 탭은 사이드바와 같은 배경을 쓴다. 사이드바 위아래 줄을 비워 두는 layout은 목록 블록에만 배경을 준다.
+    const sideBg = find(layout(), "sidebar")?.background ?? find(layout(), "sidebar-lists")?.background ?? t.raised;
     // 테두리는 사이드바 구분선보다 밝게 둔다. 구분선 색 그대로면 탭 경계가 거의 보이지 않는다.
     const sideBorder = "#ffffff66";
     // 다른 터미널이 띄운 하위 에이전트에 pane을 준 탭은 이름 앞에 (p)를 붙인다.
