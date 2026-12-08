@@ -1,13 +1,10 @@
-// 왼쪽 사이드바 아래의 푸터. 왼쪽에 사이드바 블록 토글과 mod 창 버튼, 그 옆에 설정 레포의 git 칩, 오른쪽 끝에 접기·설정 버튼을 둔다.
-// 사이드바가 좁은 rail로 접히면 접기·설정 버튼만 남기고, 앨범 블록도 감춘다.
+// 왼쪽 사이드바 아래의 푸터. 왼쪽 끝에 사이드바 접기 버튼, 오른쪽 끝에 설정 버튼을 둔다.
+// 설정 버튼은 위로 여는 메뉴로 앨범 토글, mod 창 열기, 앱 설정을 모아 보여 준다.
+// 사이드바가 좁은 rail로 접히면 펼치기 버튼만 남기고, 앨범 블록도 감춘다.
 
 import { View, div, svg } from "gpui-kit";
-import { h_flex, HoverCard } from "gpui-base";
-import { theme, layout, props, run, shared, setShared, checking, notify, window } from "herdr";
-import { findRepo, readStatus, sync, reloadRepo } from "./git.js";
-
-// 파일 수정은 알림이 없어 git 상태를 주기적으로 다시 읽는다. 원격 상태는 동기화할 때만 fetch한다.
-const GIT_POLL_MS = 5000;
+import { h_flex, v_flex, HoverCard } from "gpui-base";
+import { theme, layout, props, run, shared, setShared, checking, openOverlay, closeOverlay, settings } from "herdr";
 
 const BLOCKS = [
   { id: "sidebar-album", name: "Album", icon: "mods/album/album.svg" },
@@ -17,7 +14,34 @@ const OPENERS = [
   { id: "bob-goormee", name: "밥구르미", icon: "mods/sidebar-footer/utensils.svg" },
   { id: "kb", name: "단축키 동작", icon: "mods/kb/keyboard.svg" },
 ];
-const SETTINGS = { id: "settings", name: "Settings", icon: "mods/workspace-chrome/settings.svg", action: () => run("app.settings") };
+const SETTINGS = { id: "settings", name: "설정", icon: "mods/workspace-chrome/settings.svg" };
+
+// 설정 메뉴 크기. 팝업은 위로 열리므로 열기 전에 높이를 알아야 해서 고정값으로 계산한다.
+const MENU_WIDTH = 220;
+const MENU_PAD = 6;
+const MENU_ROW = 30;
+const MENU_SEP = 9;
+const MENU_GAP = 6; // 메뉴와 푸터 위쪽 경계 사이 간격
+const REOPEN_GUARD_MS = 400;
+
+// 푸터 copy와 메뉴 copy는 이 모듈을 함께 쓴다. 설정 버튼을 다시 눌렀을 때 메뉴를 닫는 데 쓴다.
+// 버튼 밖을 누른 것으로 보고 Herdr가 메뉴를 먼저 닫을 수 있어, 닫힌 시각도 남겨 같은 누름으로 다시 열리지 않게 한다.
+const menuState = { open: null, closedAt: 0 };
+
+// 팝업 테두리 굵기는 지금 layout에서 선택된 pane의 강조 테두리(pane focus) 굵기를 따른다.
+function focusWidth() {
+  const style = (n) => n && (n.content?.pane ?? (n.children ?? []).map(style).find(Boolean));
+  return style(layout())?.focus?.width ?? 2;
+}
+
+// 메뉴 항목. hide 목록과 layout에 없는 블록은 뺀다. 마지막 앱 설정 앞에는 구분선을 둔다.
+function menuItems(root, hidden) {
+  const blocks = BLOCKS.filter((b) => !hidden.has(b.id) && find(root, b.id))
+    .map((b) => ({ ...b, on: !find(root, b.id).hidden, action: () => run("layout.toggle", { id: b.id }) }));
+  const openers = OPENERS.filter((o) => !hidden.has(o.id)).map((o) => ({ ...o, action: () => run("mod.open", { name: o.id }) }));
+  return [...blocks, ...openers];
+}
+const menuHeight = (n) => MENU_PAD * 2 + (n + 1) * MENU_ROW + (n ? MENU_SEP : 0);
 
 function find(node, id) {
   if (!node) return null;
@@ -59,87 +83,79 @@ function syncAlbum(root, collapsed) {
 }
 
 export default class SidebarFooter extends View {
-  init(_props, cx) {
-    this.repo = null;
-    this.git = null;
-    this.syncing = false;
-    if (checking()) return;
-    cx.spawn(async (cx) => {
-      this.repo = await findRepo();
-      if (!this.repo) return;
-      this.refreshGit(cx);
-      // 창이 최소화되거나 가려져 있으면 건너뛰고 다시 보이면 다음 주기에 이어서 읽는다.
-      cx.timer.every(GIT_POLL_MS, (cx) => { if (window()?.visible !== false) this.refreshGit(cx); });
+  init() {
+    if (props()?.view === "menu") menuState.open = props().overlay;
+  }
+
+  close() {
+    if (props()?.view !== "menu") return;
+    if (menuState.open === props().overlay) menuState.open = null;
+    menuState.closedAt = Date.now();
+  }
+
+  toggleMenu() {
+    if (this.wasOpen) return closeOverlay(this.wasOpen);
+    if (Date.now() - menuState.closedAt < REOPEN_GUARD_MS) return;
+    const z = Number(settings().zoom) || 1;
+    const p = this.pressed;
+    const height = menuHeight(menuItems(layout(), new Set(props()?.hide ?? [])).length);
+    openOverlay({
+      mod: "sidebar-footer",
+      kind: "popup",
+      frame: "none",
+      width: MENU_WIDTH,
+      height,
+      // 메뉴 오른쪽 끝을 설정 버튼 오른쪽 끝에 맞춰 푸터 위쪽 경계 바로 위에 연다.
+      ...(p ? { at: { x: Math.max(8, p.right - MENU_WIDTH * z), y: Math.max(8, p.top - MENU_GAP - height * z) } } : {}),
+      props: { view: "menu", hide: props()?.hide ?? [] },
     });
   }
 
-  refreshGit(cx) {
-    if (!this.repo || this.reading) return;
-    this.reading = true;
-    cx.spawn(async (cx) => {
-      const git = await readStatus(this.repo);
-      this.reading = false;
-      if (JSON.stringify(git) !== JSON.stringify(this.git)) { this.git = git; cx.notify(); }
-    });
-  }
-
-  syncRepo(cx) {
-    if (!this.repo || this.syncing) return;
-    this.syncing = true;
-    cx.notify();
-    cx.spawn(async (cx) => {
-      const r = await sync(this.repo);
-      this.syncing = false;
-      if (r.error) notify({ title: "설정 레포 동기화 실패", body: r.error, level: "error" });
-      else notify({ title: r.pulled ? "설정 레포를 받아 와 다시 읽었습니다." : "설정 레포를 동기화했습니다.", level: "success", timeout: 3000 });
-      this.refreshGit(cx);
-      cx.notify();
-      if (r.pulled) await reloadRepo(this.repo);
-    });
-  }
-
-  gitChip(t) {
-    const g = this.git;
-    const tip = div().px(8).py(4).rounded(6).bg(t.popover).border_1().border_color(t.border).text_size(12).text_color(t.foreground)
-      .child(this.syncing ? "동기화 중" : g.upstream ? "my-herdr 동기화 (fetch → pull --ff-only → push)" : "my-herdr: upstream이 없어 동기화할 수 없음");
-    const trigger = h_flex().id("footer-git").h(22).px(6).gap(5).flex_none().items_center().rounded(5).cursor_pointer()
-      .text_size(11.5).text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
-      .on_click((_e, cx) => this.syncRepo(cx))
-      .child(svg("mods/workspace-chrome/branch.svg").size(12))
-      .child(g.branch ?? "detached")
-      .when(g.ahead > 0, (el) => el.child(div().text_color(t.ansi2).child(`↑${g.ahead}`)))
-      .when(g.behind > 0, (el) => el.child(div().text_color(t.ansi1).child(`↓${g.behind}`)))
-      .when(g.changed > 0, (el) => el.child(div().text_color(t.dim).child(`±${g.changed}`)))
-      .child(this.syncing
-        ? svg("mods/workspace-chrome/spinner.svg").size(11).spin(900)
-        : svg("mods/sidebar-footer/refresh-cw.svg").size(11));
-    return HoverCard.new("footer-tip-git").anchor("bottom_center").open_delay(500).close_delay(0).trigger(trigger).content(tip);
+  renderMenu() {
+    const t = theme();
+    const items = menuItems(layout(), new Set(props()?.hide ?? []));
+    const done = (action) => () => { action(); closeOverlay(props().overlay); };
+    const row = ({ id, name, icon, on }, action) => h_flex().id(`menu-${id}`).h(MENU_ROW).flex_none().px(8).gap(9).items_center().rounded(6).cursor_pointer()
+      .text_color(t.foreground).hover((s) => s.bg(t.hover))
+      .on_click(done(action))
+      .child(svg(icon).size(14).flex_none().text_color(t.muted))
+      .child(div().flex_1().truncate().child(name))
+      .when(on !== undefined, (el) => el.child(svg("mods/workspace-chrome/check.svg").size(13).flex_none().text_color(on ? t.accent : "#00000000")));
+    return v_flex().size_full().p(MENU_PAD).rounded(8).border(focusWidth()).border_color(t.accent).shadow_lg().overflow_hidden().bg(t.popover).text_size(12.5)
+      .children(items.map((it) => row(it, it.action)))
+      .when(items.length > 0, (el) => el.child(div().h(MENU_SEP).flex_none().flex().items_center().child(div().h(1).w_full().bg(t.border))))
+      .child(row({ id: "app-settings", name: "앱 설정", icon: SETTINGS.icon }, () => run("app.settings")));
   }
 
   render() {
+    if (props()?.view === "menu") return this.renderMenu();
     const t = theme();
     const root = layout();
-    const button = ({ id, name, icon }, on, action) => {
-      const box = collapsed ? 14 : 22;
+    const button = ({ id, name, icon }, on, action, onDown) => {
+      const box = 22;
       const trigger = h_flex().id(`footer-${id}`).size(box).flex_none().items_center().justify_center().rounded(5)
         .bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
         .hover((s) => s.bg(t.hover)).cursor_pointer()
+        .when(Boolean(onDown), (el) => el.on_mouse_down("left", (e) => onDown(e, box)))
         .on_click(action)
-        .child(svg(icon).size(collapsed ? 11 : 13));
+        .child(svg(icon).size(13));
       const tip = div().px(8).py(4).rounded(6).bg(t.popover).border_1().border_color(t.border).text_size(12).text_color(t.foreground).child(name);
       return HoverCard.new(`footer-tip-${id}`).anchor("bottom_center").open_delay(500).close_delay(0).trigger(trigger).content(tip);
     };
     const collapsed = narrow(root);
     syncAlbum(root, collapsed);
-    const hidden = new Set(props()?.hide ?? []);
-    const blocks = BLOCKS.filter((b) => !hidden.has(b.id) && find(root, b.id)).map((b) => button(b, !find(root, b.id).hidden, () => run("layout.toggle", { id: b.id })));
-    const openers = OPENERS.filter((o) => !hidden.has(o.id)).map((o) => button(o, false, () => run("mod.open", { name: o.id })));
-    return h_flex().size_full().px(collapsed ? 1 : 10).gap(collapsed ? 2 : 4).items_center().bg(t.chrome).border_t(2).border_color(t.border)
-      .when(collapsed, (el) => el.px(0).justify_center())
-      .when(!collapsed, (el) => el.children(blocks).children(openers)
-        .when(Boolean(this.git) && !hidden.has("git"), (el) => el.child(this.gitChip(t)))
-        .child(div().flex_1()))
+    const z = Number(settings().zoom) || 1;
+    // 클릭 이벤트에는 위치가 없어 mouse down에서 버튼의 오른쪽 끝과 위쪽 끝을 받아 둔다.
+    const pressSettings = (e, box) => {
+      this.wasOpen = menuState.open;
+      const left = e.position.x - (e.local_position?.x ?? 0);
+      this.pressed = { right: left + box * z, top: e.position.y - (e.local_position?.y ?? 0) };
+    };
+    // rail로 접히면 폭이 좁아 펼치기 버튼 하나만 가운데 둔다.
+    return h_flex().size_full().px(collapsed ? 0 : 10).items_center().bg(t.chrome).border_t(2).border_color(t.border)
+      .when(collapsed, (el) => el.justify_center())
+      .when(!collapsed, (el) => el.justify_between())
       .child(button({ id: "sidebar-fold", name: collapsed ? "사이드바 펼치기" : "사이드바 접기", icon: "mods/workspace-chrome/panel-left.svg" }, false, toggleSidebar))
-      .child(button(SETTINGS, false, SETTINGS.action));
+      .when(!collapsed, (el) => el.child(button(SETTINGS, false, () => this.toggleMenu(), pressSettings)));
   }
 }

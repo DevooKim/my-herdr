@@ -3,7 +3,7 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
-import { theme, exec, props, closeOverlay, notify, layout } from "herdr";
+import { theme, exec, props, closeOverlay, notify, layout, setShared } from "herdr";
 
 
 // 팝업 테두리 굵기는 지금 layout에서 선택된 pane의 강조 테두리(pane focus) 굵기를 따른다.
@@ -26,6 +26,7 @@ async function readBranches(cwd) {
 }
 
 // 푸터 copy와 팝업 copy는 이 모듈을 함께 쓴다. 브랜치 칩을 다시 눌렀을 때 팝업을 닫는 데 쓴다.
+// 다른 mod(status-right)의 브랜치 칩도 이 팝업을 열므로 같은 값을 shared의 "branches.popup"에도 쓴다.
 // 칩 밖을 누른 것으로 보고 Herdr가 팝업을 먼저 닫을 수 있어, 닫힌 시각도 남겨 같은 누름으로 다시 열리지 않게 한다.
 export const branchesState = { open: null, closedAt: 0 };
 
@@ -34,6 +35,7 @@ export class BranchesPopup {
   constructor(cx) {
     this.cwd = props().cwd;
     branchesState.open = props().overlay;
+    setShared("branches.popup", { ...branchesState });
     this.branches = null;
     this.error = null;
     this.busy = null;
@@ -94,6 +96,7 @@ export class BranchesPopup {
   closed() {
     if (branchesState.open === props().overlay) branchesState.open = null;
     branchesState.closedAt = Date.now();
+    setShared("branches.popup", { ...branchesState });
   }
 
   checkout(b, cx) {

@@ -44,7 +44,8 @@ export default class WorkspaceStatus extends View {
     }
     this.cwd = null;
     this.git = null;
-    if (checking()) return;
+    // branch: false면 브랜치 칩을 그리지 않고 git도 읽지 않는다.
+    if (checking() || props()?.branch === false) return;
     cx.timer.every(GIT_POLL_MS, (cx) => { if (shown()) this.refreshGit(cx); });
   }
 
@@ -119,7 +120,7 @@ export default class WorkspaceStatus extends View {
     if (this.popup) return this.popup.render();
     const t = theme();
     // 포커스가 다른 폴더로 옮겨 가면 다음 주기를 기다리지 않고 바로 읽는다.
-    if (!checking() && this.target() !== this.cwd) this.refreshGit(cx);
+    if (!checking() && props()?.branch !== false && this.target() !== this.cwd) this.refreshGit(cx);
     const g = this.cwd ? this.git : null;
     // 칩을 누르면 포커스가 푸터로 옮겨 갈 수 있어, 누른 순간 포커스돼 있던 터미널에 보내고 포커스를 돌려준다.
     const keyChip = (k) => h_flex().id(`key-chip-${k.keys}`).h_full().px(6).gap(5).items_center().rounded(5).cursor_pointer()

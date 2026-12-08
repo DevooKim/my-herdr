@@ -379,7 +379,10 @@
                 "weight": 1
               },
               "content": {
-                "mod": "my-workspace-status"
+                "mod": "my-workspace-status",
+                "props": {
+                  "branch": false
+                }
               }
             },
             {
@@ -391,7 +394,8 @@
               "content": {
                 "mod": "status-right",
                 "props": {
-                  "usage": false
+                  "usage": false,
+                  "branch": true
                 }
               }
             }

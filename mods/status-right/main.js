@@ -14,6 +14,7 @@ import { panel, heightOf, ahead, level, logo, WIDTH } from "./panel.js";
 import { card, POPUP_KEY } from "./card.js";
 import { jkState, refreshJk, running, jkChipBody, jkHover, jkPanel } from "./jk.js";
 import { refreshSys, sysChip } from "./sys.js";
+import { BranchChip, BRANCH_POLL_MS } from "./branch.js";
 
 const POLL_MS = 60_000;
 const SYS_POLL_MS = 5_000;
@@ -80,6 +81,12 @@ export default class StatusRight extends View {
     }
     this.readSys(cx);
     cx.timer.every(SYS_POLL_MS, (cx) => { if (shown()) this.readSys(cx); });
+    // branch: true면 CPU 왼쪽에 브랜치 칩을 둔다.
+    if (props()?.branch) {
+      this.branch = new BranchChip();
+      this.branch.refresh(cx);
+      cx.timer.every(BRANCH_POLL_MS, (cx) => { if (shown()) this.branch.refresh(cx); });
+    }
   }
 
   readSys(cx) {
@@ -167,7 +174,7 @@ export default class StatusRight extends View {
       .when(rows.some(ahead), (el) => el.child(div().text_size(9).text_color(t.working).child("▲")));
   }
 
-  render() {
+  render(cx) {
     const t = theme();
     if (this.view === "jk-panel") return jkPanel(t);
     if (this.view === "card") return card(t, this, shared(KEY) ?? []);
@@ -198,6 +205,12 @@ export default class StatusRight extends View {
     return h_flex().size_full().px(8).gap(4).items_center().justify_end()
       .bg(t.chrome).border_t(2).border_color(t.border)
       .text_size(11.8).text_color(t.muted)
+      .when(Boolean(this.branch), (el) => {
+        // 포커스가 다른 폴더로 옮겨 가면 다음 주기를 기다리지 않고 바로 읽는다.
+        if (!checking() && this.branch.stale()) this.branch.refresh(cx);
+        const chip = this.branch.render(t);
+        return chip ? el.child(chip) : el;
+      })
       .child(sysChip(t))
       .when(Boolean(jk), (el) => el.child(jk))
       .when(this.usageEnabled, (el) => el.child(usage));
