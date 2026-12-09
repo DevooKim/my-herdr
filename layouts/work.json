@@ -162,6 +162,7 @@
                     "width": 2,
                     "color": "accent"
                   },
+                  "focus_lone": false,
                   "radius": 10,
                   "gap": 8,
                   "lone": true,
