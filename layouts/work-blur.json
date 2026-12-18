@@ -392,6 +392,17 @@
                   }
                 },
                 {
+                  "id": "mark-unread",
+                  "type": "block",
+                  "size": {
+                    "px": 92
+                  },
+                  "resizable": false,
+                  "content": {
+                    "mod": "mark-unread"
+                  }
+                },
+                {
                   "id": "status-right",
                   "type": "block",
                   "size": {
