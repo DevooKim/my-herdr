@@ -148,18 +148,19 @@ export default class WorkspaceStatus extends View {
       .child(div().text_color(t.dim).child(k.glyph))
       .child(k.label);
     return h_flex().size_full().px(8).gap(14).items_center().bg(t.chrome).border_t(2).border_color(t.border).text_size(11.8)
-      .when(Boolean(g?.branch), el => el.child(h_flex().id("branch-chip").h_full().px(6).gap(6).items_center().rounded(5).cursor_pointer()
+      // 이름이 길면 키 칩보다 먼저 줄어든다. 줄이지 않으면 블록이 끝을 잘라 Esc가 안 보인다.
+      .when(Boolean(g?.branch), el => el.child(h_flex().id("branch-chip").h_full().min_w(0).flex_shrink_1().px(6).gap(6).items_center().rounded(5).cursor_pointer()
         .text_color(t.muted).hover((s) => s.bg(t.hover))
         .on_mouse_down("left", (e) => {
           this.wasOpen = branchesState.open;
           this.pressed = { x: e.position.x, top: e.position.y - (e.local_position?.y ?? 0) };
         })
         .on_click(() => this.toggleBranches())
-        .child(svg("mods/workspace-chrome/branch.svg").size(13))
-        .child(g.branch)
-        .when(g.ahead > 0, el => el.child(div().text_color(t.ansi2).child(`↑${g.ahead}`)))
-        .when(g.behind > 0, el => el.child(div().text_color(t.ansi1).child(`↓${g.behind}`)))
-        .when(g.changed > 0, el => el.child(div().text_color(t.dim).child(`±${g.changed}`)))))
+        .child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none())
+        .child(div().min_w(0).truncate().child(g.branch))
+        .when(g.ahead > 0, el => el.child(div().flex_none().text_color(t.ansi2).child(`↑${g.ahead}`)))
+        .when(g.behind > 0, el => el.child(div().flex_none().text_color(t.ansi1).child(`↓${g.behind}`)))
+        .when(g.changed > 0, el => el.child(div().flex_none().text_color(t.dim).child(`±${g.changed}`)))))
       .when(props()?.snippet !== false, el => el.child(h_flex().id("snippet-chip").h_full().flex_none().px(6).gap(6).items_center().rounded(5).cursor_pointer()
         .text_color(t.muted).hover((s) => s.bg(t.hover))
         // 목록 팝업은 snippet mod가 연다. 팝업 위치와 보낼 터미널은 누른 순간의 값으로 넘긴다.
