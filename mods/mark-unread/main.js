@@ -3,7 +3,7 @@
 
 import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { theme, agents, focused, hc, run } from "herdr";
+import { theme, agents, focused, hc } from "herdr";
 
 // 한 번이라도 끝난 turn이 있고 지금 쉬고 있는 에이전트만 되돌릴 수 있다.
 function target() {
@@ -27,14 +27,15 @@ export default class MarkUnread extends View {
       .child(h_flex().id("mark-unread-chip").h_full().px(6).gap(6).items_center().rounded(5)
         .text_color(a ? t.muted : t.dim)
         .when(Boolean(a), (el) => el.cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).active((s) => s.bg(t.selected)))
-        // 칩을 누르면 포커스가 푸터로 옮겨 갈 수 있어, 누른 순간의 에이전트를 기억해 두고 포커스를 돌려준다.
-        // 포커스가 돌아올 때 Herdr가 에이전트를 다시 본 것으로 기록하지 않도록 포커스를 먼저 돌려준 뒤 label을 바꾼다.
-        .on_mouse_down("left", () => { this.pressed = target()?.address ?? null; })
-        .on_click(() => {
-          const address = this.pressed;
+        // 포커스를 되돌리면 Herdr가 화면에 보인 턴을 약 1.5초 뒤 다시 본 것으로 기록해 읽지 않음이 풀린다.
+        // 그 기록이 난 뒤에 한 번 더 썼다.
+        .on_mouse_down("left", () => {
+          const address = target()?.address ?? null;
           if (!address) return;
-          run("pane.focus", { terminal: address });
-          cx.spawn(() => markUnread(address));
+          const write = () => cx.spawn(() => markUnread(address));
+          write();
+          this.rewrite?.cancel();
+          this.rewrite = cx.timer.after(2000, write);
         })
         .child(div().size(7).flex_none().rounded(4).bg(a ? t.done : t.dim))
         .child("읽지 않음"));
